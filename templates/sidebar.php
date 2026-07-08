@@ -26,9 +26,14 @@ $shopRoutes = [
 	'/shop/referrals',
 ];
 
+$analyticsRoutes = [
+	'/user-activity',
+];
+
 $isMasterOpen    = in_array($currentPath, $masterRoutes, true);
 $isWriterOpen    = in_array($currentPath, $writerRoutes, true);
 $isShopOpen      = in_array($currentPath, $shopRoutes, true);
+$isAnalyticsOpen = in_array($currentPath, $analyticsRoutes, true);
 
 $menuGroups = [
 	[
@@ -64,6 +69,15 @@ $menuGroups = [
 			['href' => '/shop/referrals', 'label' => 'Referrals'],
 		],
 	],
+	[
+		'id' => 'sidebar-analytics',
+		'title' => 'BRIX Analytics',
+		'icon' => 'activity',
+		'open' => $isAnalyticsOpen,
+		'items' => [
+			['href' => '/user-activity', 'label' => 'User Activity'],
+		],
+	],
 ];
 
 function sidebar_icon(string $name): string
@@ -73,6 +87,7 @@ function sidebar_icon(string $name): string
 		'database' => '<path d="M4 6a8 3 0 0 0 16 0a8 3 0 0 0 -16 0" /><path d="M4 6v6a8 3 0 0 0 16 0v-6" /><path d="M4 12v6a8 3 0 0 0 16 0v-6" />',
 		'receipt' => '<path d="M5 3m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v14l-3 -2l-2 2l-2 -2l-2 2l-2 -2l-3 2z" /><path d="M9 7l6 0" /><path d="M9 11l6 0" />',
 		'shop' => '<path d="M3 9l1 -6h16l1 6" /><path d="M3 9a2 2 0 0 0 4 0a2 2 0 0 0 4 0a2 2 0 0 0 4 0a2 2 0 0 0 4 0" /><path d="M5 9v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1 -1v-10" />',
+		'activity' => '<path d="M3 12h4l3 8l4 -16l3 8h4" />',
 		default => '',
 	};
 }

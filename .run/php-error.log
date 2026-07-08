@@ -14,3 +14,12 @@
 [12-Jun-2026 13:31:30 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it in D:\random\brix-performance\brix-panel\application\models\Execute.php:39
 [12-Jun-2026 13:33:00 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it in D:\random\brix-performance\brix-panel\application\models\Execute.php:39
 [12-Jun-2026 13:33:33 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it in D:\random\brix-performance\brix-panel\application\models\Execute.php:39
+[08-Jul-2026 19:57:12 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2002] Connection refused in /Users/bartolomeus/Documents/projects/clients/brix-performance/brix-panel/application/models/Execute.php:39
+[08-Jul-2026 19:57:20 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2002] Connection refused in /Users/bartolomeus/Documents/projects/clients/brix-performance/brix-panel/application/models/Execute.php:39
+[08-Jul-2026 19:57:43 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2002] Connection refused in /Users/bartolomeus/Documents/projects/clients/brix-performance/brix-panel/application/models/Execute.php:39
+[08-Jul-2026 19:57:55 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2002] Connection refused in /Users/bartolomeus/Documents/projects/clients/brix-performance/brix-panel/application/models/Execute.php:39
+[08-Jul-2026 19:58:00 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2002] Connection refused in /Users/bartolomeus/Documents/projects/clients/brix-performance/brix-panel/application/models/Execute.php:39
+[08-Jul-2026 19:58:03 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2002] Connection refused in /Users/bartolomeus/Documents/projects/clients/brix-performance/brix-panel/application/models/Execute.php:39
+[08-Jul-2026 19:59:54 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2002] Connection refused in /Users/bartolomeus/Documents/projects/clients/brix-performance/brix-panel/application/models/Execute.php:39
+[08-Jul-2026 20:01:27 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2002] Connection refused in /Users/bartolomeus/Documents/projects/clients/brix-performance/brix-panel/application/models/Execute.php:39
+[08-Jul-2026 20:03:10 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2002] Connection refused in /Users/bartolomeus/Documents/projects/clients/brix-performance/brix-panel/application/models/Execute.php:39

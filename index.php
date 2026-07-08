@@ -194,6 +194,7 @@ $routes = [
 		'/shop/orders/download' => 'shop_order_download',
 		'/shop/pricing' => 'shop_pricing',
 		'/shop/referrals' => 'shop_referrals',
+		'/user-activity' => 'user_activity',
 	],
 	'POST' => [
 		'/login' => 'login_action',
@@ -290,6 +291,9 @@ switch ($action) {
 		break;
 	case 'shop_referrals':
 		require BASE_PATH . '/pages/shop-referrals.php';
+		break;
+	case 'user_activity':
+		require BASE_PATH . '/pages/user-activity.php';
 		break;
 	default:
 		http_response_code(404);
