@@ -92,7 +92,7 @@ foreach ($results as $row) {
 
 ob_start();
 ?>
-<form method="GET" action="" class="d-flex flex-wrap gap-2 align-items-center">
+<form method="GET" action="" class="data-hub-search-form">
     <div class="input-group input-group-flat" style="min-width: 360px;">
         <span class="input-group-text">
             <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-1" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -205,4 +205,3 @@ $tableMobile = true;
     <script src="/assets/js/idle-timeout.js" defer></script>
 </body>
 </html>
-

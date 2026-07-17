@@ -192,6 +192,7 @@ $routes = [
 		'/shop/orders' => 'shop_orders',
 		'/shop/orders/preview' => 'shop_order_preview',
 		'/shop/orders/download' => 'shop_order_download',
+		'/shop/customers' => 'shop_customers',
 		'/shop/pricing' => 'shop_pricing',
 		'/shop/referrals' => 'shop_referrals',
 		'/user-activity' => 'user_activity',
@@ -279,6 +280,9 @@ switch ($action) {
 		break;
 	case 'shop_orders':
 		require BASE_PATH . '/pages/shop-orders.php';
+		break;
+	case 'shop_customers':
+		require BASE_PATH . '/pages/shop-customers.php';
 		break;
 	case 'shop_order_preview':
 		require BASE_PATH . '/pages/shop-order-preview.php';

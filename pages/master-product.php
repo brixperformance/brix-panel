@@ -81,6 +81,7 @@ if (($pdo ?? null) instanceof PDO && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === '
 	$price = max(0, (int) ($_POST['price'] ?? 0));
 	$stockQty = max(0, (int) ($_POST['stock_qty'] ?? 0));
 	$stockStatus = trim((string) ($_POST['stock_status'] ?? 'in_stock'));
+	$isActive = isset($_POST['is_active']) ? 'Y' : 'N';
 	$fitmentSizing = trim((string) ($_POST['fitment_sizing'] ?? ''));
 	$thickness = master_product_nullable_decimal((string) ($_POST['thickness_mm'] ?? ''));
 	$width = master_product_nullable_decimal((string) ($_POST['width_mm'] ?? ''));
@@ -111,6 +112,7 @@ if (($pdo ?? null) instanceof PDO && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === '
 			':price' => $price,
 			':stock_qty' => $stockQty,
 			':stock_status' => $stockStatus,
+			':is_active' => $isActive,
 			':fitment_sizing' => $fitmentSizing !== '' ? $fitmentSizing : null,
 			':thickness_mm' => $thickness,
 			':width_mm' => $width,
@@ -124,11 +126,11 @@ if (($pdo ?? null) instanceof PDO && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === '
 			$stmt = $pdo->prepare('
 				INSERT INTO ms_products (
 					mpr_mpt_id, mpr_part_number, mpr_sku, mpr_title, mpr_price, mpr_stock_qty,
-					mpr_stock_status, mpr_fitment_sizing, mpr_thickness_mm, mpr_width_mm,
+					mpr_stock_status, mpr_is_active, mpr_fitment_sizing, mpr_thickness_mm, mpr_width_mm,
 					mpr_height_mm, mpr_diameter_mm, mpr_pcd_holes, mpr_weight_grams
 				) VALUES (
 					:type_id, :part_number, :sku, :title, :price, :stock_qty,
-					:stock_status, :fitment_sizing, :thickness_mm, :width_mm,
+					:stock_status, :is_active, :fitment_sizing, :thickness_mm, :width_mm,
 					:height_mm, :diameter_mm, :pcd_holes, :weight_grams
 				)
 			');
@@ -148,6 +150,7 @@ if (($pdo ?? null) instanceof PDO && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === '
 					mpr_price = :price,
 					mpr_stock_qty = :stock_qty,
 					mpr_stock_status = :stock_status,
+					mpr_is_active = :is_active,
 					mpr_fitment_sizing = :fitment_sizing,
 					mpr_thickness_mm = :thickness_mm,
 					mpr_width_mm = :width_mm,
@@ -196,8 +199,13 @@ if (($pdo ?? null) instanceof PDO) {
 		$whereSql = '';
 		$params = [];
 		if ($search !== '') {
-			$whereSql = 'WHERE p.mpr_title LIKE :search OR p.mpr_sku LIKE :search OR p.mpr_part_number LIKE :search';
-			$params[':search'] = '%' . $search . '%';
+			$whereSql = 'WHERE p.mpr_title LIKE :search_title OR p.mpr_sku LIKE :search_sku OR p.mpr_part_number LIKE :search_part_number';
+			$searchPattern = '%' . $search . '%';
+			$params = [
+				':search_title' => $searchPattern,
+				':search_sku' => $searchPattern,
+				':search_part_number' => $searchPattern,
+			];
 		}
 
 		$countStmt = $pdo->prepare("SELECT COUNT(*) FROM ms_products p $whereSql");
@@ -206,7 +214,7 @@ if (($pdo ?? null) instanceof PDO) {
 
 		$stmt = $pdo->prepare("
 			SELECT p.mpr_id, p.mpr_mpt_id, p.mpr_part_number, p.mpr_sku, p.mpr_title, p.mpr_price,
-				   p.mpr_stock_qty, p.mpr_stock_status, p.mpr_fitment_sizing, p.mpr_thickness_mm,
+				   p.mpr_stock_qty, p.mpr_stock_status, p.mpr_is_active, p.mpr_fitment_sizing, p.mpr_thickness_mm,
 				   p.mpr_width_mm, p.mpr_height_mm, p.mpr_diameter_mm, p.mpr_pcd_holes, p.mpr_weight_grams,
 				   pt.mpt_code, pt.mpt_name, COUNT(f.mpv_id) AS fitment_count
 			FROM ms_products p
@@ -267,6 +275,7 @@ $tableColumns = [
 	['label' => 'Type'],
 	['label' => 'Price'],
 	['label' => 'Stock'],
+	['label' => 'Status'],
 	['label' => 'Fitment'],
 	['label' => 'Action', 'class' => 'w-1 text-end'],
 ];
@@ -278,6 +287,7 @@ foreach ($results as $row) {
 	$fitmentLabels = array_map(static fn (array $fitment): string => trim((string) ($fitment['mbr_name'] ?? '') . ' ' . (string) ($fitment['mcr_name'] ?? '')), $fitmentRows);
 	$fitmentIds = array_map(static fn (array $fitment): int => (int) ($fitment['mpv_mcr_id'] ?? 0), $fitmentRows);
 	$isInStock = (string) ($row['mpr_stock_status'] ?? 'waitlist') === 'in_stock';
+	$isActive = (string) ($row['mpr_is_active'] ?? 'N') === 'Y';
 
 	$tableRows[] = [
 		'cells' => [
@@ -285,15 +295,16 @@ foreach ($results as $row) {
 			['html' => '<div class="fw-medium">' . master_product_esc($row['mpt_name'] ?? '-') . '</div><div class="text-secondary"><code>' . master_product_esc($row['mpt_code'] ?? '') . '</code></div>'],
 			['html' => '<div class="fw-medium">IDR' . number_format((int) ($row['mpr_price'] ?? 0), 0, ',', '.') . ',-</div>'],
 			['html' => ($isInStock ? '<span class="badge bg-success-lt text-success">In Stock</span>' : '<span class="badge bg-warning-lt text-warning">Waitlist</span>') . '<div class="text-secondary small mt-1">Qty: ' . master_product_esc($row['mpr_stock_qty'] ?? 0) . '</div>'],
+			['html' => $isActive ? '<span class="badge bg-success-lt text-success">Active</span>' : '<span class="badge bg-danger-lt text-danger">Inactive</span>'],
 			['html' => !empty($fitmentLabels) ? '<div class="text-secondary small">' . master_product_esc(implode(', ', array_slice($fitmentLabels, 0, 3))) . (count($fitmentLabels) > 3 ? ' +' . (count($fitmentLabels) - 3) . ' more' : '') . '</div>' : '<span class="text-secondary small">No fitment</span>'],
-			['html' => '<button type="button" class="btn btn-sm btn-icon btn-outline-secondary edit-product-button" data-id="' . master_product_esc($row['mpr_id'] ?? '') . '" data-type-id="' . master_product_esc($row['mpr_mpt_id'] ?? '') . '" data-title="' . master_product_esc($row['mpr_title'] ?? '') . '" data-part-number="' . master_product_esc($row['mpr_part_number'] ?? '') . '" data-sku="' . master_product_esc($row['mpr_sku'] ?? '') . '" data-price="' . master_product_esc($row['mpr_price'] ?? '') . '" data-stock-qty="' . master_product_esc($row['mpr_stock_qty'] ?? '') . '" data-stock-status="' . master_product_esc($row['mpr_stock_status'] ?? '') . '" data-fitment-sizing="' . master_product_esc($row['mpr_fitment_sizing'] ?? '') . '" data-thickness-mm="' . master_product_esc($row['mpr_thickness_mm'] ?? '') . '" data-width-mm="' . master_product_esc($row['mpr_width_mm'] ?? '') . '" data-height-mm="' . master_product_esc($row['mpr_height_mm'] ?? '') . '" data-diameter-mm="' . master_product_esc($row['mpr_diameter_mm'] ?? '') . '" data-pcd-holes="' . master_product_esc($row['mpr_pcd_holes'] ?? '') . '" data-weight-grams="' . master_product_esc($row['mpr_weight_grams'] ?? '') . '" data-fitment-ids="' . master_product_esc(implode(',', $fitmentIds)) . '" title="Edit" aria-label="Edit"><svg xmlns="http://www.w3.org/2000/svg" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 7h-.01"></path><path d="M3 21l3.75 -1l11.5 -11.5a2.121 2.121 0 0 0 -3 -3l-11.5 11.5l-1 3.75"></path><path d="M13 6l3 3"></path></svg></button>', 'class' => 'text-end w-1'],
+			['html' => '<button type="button" class="btn btn-sm btn-icon btn-outline-secondary edit-product-button" data-id="' . master_product_esc($row['mpr_id'] ?? '') . '" data-type-id="' . master_product_esc($row['mpr_mpt_id'] ?? '') . '" data-title="' . master_product_esc($row['mpr_title'] ?? '') . '" data-part-number="' . master_product_esc($row['mpr_part_number'] ?? '') . '" data-sku="' . master_product_esc($row['mpr_sku'] ?? '') . '" data-price="' . master_product_esc($row['mpr_price'] ?? '') . '" data-stock-qty="' . master_product_esc($row['mpr_stock_qty'] ?? '') . '" data-stock-status="' . master_product_esc($row['mpr_stock_status'] ?? '') . '" data-active="' . ($isActive ? 'Y' : 'N') . '" data-fitment-sizing="' . master_product_esc($row['mpr_fitment_sizing'] ?? '') . '" data-thickness-mm="' . master_product_esc($row['mpr_thickness_mm'] ?? '') . '" data-width-mm="' . master_product_esc($row['mpr_width_mm'] ?? '') . '" data-height-mm="' . master_product_esc($row['mpr_height_mm'] ?? '') . '" data-diameter-mm="' . master_product_esc($row['mpr_diameter_mm'] ?? '') . '" data-pcd-holes="' . master_product_esc($row['mpr_pcd_holes'] ?? '') . '" data-weight-grams="' . master_product_esc($row['mpr_weight_grams'] ?? '') . '" data-fitment-ids="' . master_product_esc(implode(',', $fitmentIds)) . '" title="Edit" aria-label="Edit"><svg xmlns="http://www.w3.org/2000/svg" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 7h-.01"></path><path d="M3 21l3.75 -1l11.5 -11.5a2.121 2.121 0 0 0 -3 -3l-11.5 11.5l-1 3.75"></path><path d="M13 6l3 3"></path></svg></button>', 'class' => 'text-end w-1'],
 		],
 	];
 }
 
 ob_start();
 ?>
-<form method="GET" action="" class="d-flex flex-wrap gap-2 align-items-center">
+<form method="GET" action="" class="data-hub-search-form">
 	<div class="input-group input-group-flat" style="min-width: 360px;">
 		<span class="input-group-text"><svg xmlns="http://www.w3.org/2000/svg" class="icon icon-1" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" /><path d="M21 21l-6 -6" /></svg></span>
 		<input type="search" class="form-control" name="search" placeholder="Search title, SKU, or part number..." value="<?= master_product_esc($search) ?>">
@@ -362,6 +373,7 @@ $renderProductForm = static function (string $mode, array $types, array $cars): 
 							<div class="col-md-6"><div class="form-row"><label for="<?= $prefix ?>-product-stock-qty">Stock Qty</label><input type="number" name="stock_qty" id="<?= $prefix ?>-product-stock-qty" min="0" required></div></div>
 						</div>
 						<div class="form-row"><label for="<?= $prefix ?>-product-stock-status">Shop Status</label><select name="stock_status" id="<?= $prefix ?>-product-stock-status" required><option value="in_stock">In Stock</option><option value="waitlist">Waitlist</option></select></div>
+						<div class="form-row"><label for="<?= $prefix ?>-product-active">Product Status</label><label class="switch"><input type="checkbox" name="is_active" id="<?= $prefix ?>-product-active"<?= $mode === 'edit' ? '' : ' checked' ?>><span class="slider"></span></label></div>
 					</div>
 					<div class="col-md-6">
 						<div class="form-row"><label for="<?= $prefix ?>-product-fitment-sizing">Fitment / Sizing</label><input type="text" name="fitment_sizing" id="<?= $prefix ?>-product-fitment-sizing" maxlength="255"></div>
@@ -423,7 +435,6 @@ $renderProductForm = static function (string $mode, array $types, array $cars): 
 				<?php if ($message !== ''): ?><div class="alert alert-success"><?= master_product_esc($message) ?></div><?php endif; ?>
 				<?php if ($error !== ''): ?><div class="alert alert-danger"><?= master_product_esc($error) ?></div><?php endif; ?>
 				<?php if ($dbError !== ''): ?><div class="alert alert-danger"><?= master_product_esc($dbError) ?></div><?php endif; ?>
-				<div class="alert alert-warning">Product saat ini mengikuti schema shop terbaru. Karena belum ada kolom active/inactive khusus di tabel product, status produk memakai <strong>In Stock</strong> atau <strong>Waitlist</strong>.</div>
 				<div class="row row-cards"><div class="col-12"><?php include __DIR__ . '/../templates/data-hub-table.php'; ?></div></div>
 			</div></main>
 		</div>

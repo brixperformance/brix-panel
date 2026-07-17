@@ -39,6 +39,7 @@
 
         addBtn?.addEventListener('click', () => {
             createForm.reset();
+            document.getElementById('create-product-active').checked = true;
             if (searchInput) {
                 searchInput.value = '';
             }
@@ -70,6 +71,7 @@
                 document.getElementById('edit-product-price').value = btn.dataset.price || '0';
                 document.getElementById('edit-product-stock-qty').value = btn.dataset.stockQty || '0';
                 document.getElementById('edit-product-stock-status').value = btn.dataset.stockStatus || 'in_stock';
+                document.getElementById('edit-product-active').checked = btn.dataset.active === 'Y';
                 document.getElementById('edit-product-fitment-sizing').value = btn.dataset.fitmentSizing || '';
                 document.getElementById('edit-product-thickness').value = btn.dataset.thicknessMm || '';
                 document.getElementById('edit-product-width').value = btn.dataset.widthMm || '';

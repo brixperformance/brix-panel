@@ -22,6 +22,7 @@ $writerRoutes = [
 $shopRoutes = [
 	'/shop/dashboard',
 	'/shop/orders',
+	'/shop/customers',
 	'/shop/pricing',
 	'/shop/referrals',
 ];
@@ -65,6 +66,7 @@ $menuGroups = [
 		'items' => [
 			['href' => '/shop/dashboard', 'label' => 'Shop Dashboard'],
 			['href' => '/shop/orders', 'label' => 'Orders'],
+			['href' => '/shop/customers', 'label' => 'Customers'],
 			['href' => '/shop/pricing', 'label' => 'Product Pricing'],
 			['href' => '/shop/referrals', 'label' => 'Referrals'],
 		],

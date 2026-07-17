@@ -116,8 +116,14 @@ if (($pdo ?? null) instanceof PDO) {
 		$whereSql = '';
 		$params = [];
 		if ($search !== '') {
-			$whereSql = 'WHERE c.mcr_name LIKE :search OR c.mcr_code LIKE :search OR b.mbr_name LIKE :search OR b.mbr_code LIKE :search';
-			$params[':search'] = '%' . $search . '%';
+			$whereSql = 'WHERE c.mcr_name LIKE :search_car_name OR c.mcr_code LIKE :search_car_code OR b.mbr_name LIKE :search_brand_name OR b.mbr_code LIKE :search_brand_code';
+			$searchPattern = '%' . $search . '%';
+			$params = [
+				':search_car_name' => $searchPattern,
+				':search_car_code' => $searchPattern,
+				':search_brand_name' => $searchPattern,
+				':search_brand_code' => $searchPattern,
+			];
 		}
 
 		$countStmt = $pdo->prepare("SELECT COUNT(*) FROM ms_car c JOIN ms_brand b ON b.mbr_id = c.mcr_mbr_id $whereSql");
@@ -169,7 +175,7 @@ foreach ($results as $row) {
 
 ob_start();
 ?>
-<form method="GET" action="" class="d-flex flex-wrap gap-2 align-items-center">
+<form method="GET" action="" class="data-hub-search-form">
 	<div class="input-group input-group-flat" style="min-width: 320px;">
 		<span class="input-group-text"><svg xmlns="http://www.w3.org/2000/svg" class="icon icon-1" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" /><path d="M21 21l-6 -6" /></svg></span>
 		<input type="search" class="form-control" name="search" placeholder="Search car, brand, or code..." value="<?= master_car_esc($search) ?>">

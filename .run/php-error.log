@@ -23,3 +23,7 @@
 [08-Jul-2026 19:59:54 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2002] Connection refused in /Users/bartolomeus/Documents/projects/clients/brix-performance/brix-panel/application/models/Execute.php:39
 [08-Jul-2026 20:01:27 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2002] Connection refused in /Users/bartolomeus/Documents/projects/clients/brix-performance/brix-panel/application/models/Execute.php:39
 [08-Jul-2026 20:03:10 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2002] Connection refused in /Users/bartolomeus/Documents/projects/clients/brix-performance/brix-panel/application/models/Execute.php:39
+[17-Jul-2026 10:32:01 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2002] Connection refused in /Users/bartolomeus/Documents/projects/clients/brix-performance/brix-panel/application/models/Execute.php:39
+[17-Jul-2026 10:32:13 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2002] Connection refused in /Users/bartolomeus/Documents/projects/clients/brix-performance/brix-panel/application/models/Execute.php:39
+[17-Jul-2026 10:33:57 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2002] Connection refused in /Users/bartolomeus/Documents/projects/clients/brix-performance/brix-panel/application/models/Execute.php:39
+[17-Jul-2026 11:36:07 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2006] MySQL server has gone away in /Users/bartolomeus/Documents/projects/clients/brix-performance/brix-panel/application/models/Execute.php:39

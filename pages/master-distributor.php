@@ -234,15 +234,23 @@ if (($pdo ?? null) instanceof PDO) {
         if ($search !== '') {
             $whereSql = "
                 WHERE (
-                    d.msd_code LIKE :search
-                    OR d.msd_name LIKE :search
-                    OR d.msd_type LIKE :search
-                    OR d.msd_contact LIKE :search
-                    OR p.msp_name LIKE :search
-                    OR i.msi_name LIKE :search
+                    d.msd_code LIKE :search_code
+                    OR d.msd_name LIKE :search_name
+                    OR d.msd_type LIKE :search_type
+                    OR d.msd_contact LIKE :search_contact
+                    OR p.msp_name LIKE :search_province
+                    OR i.msi_name LIKE :search_island
                 )
             ";
-            $params[':search'] = '%' . $search . '%';
+            $searchPattern = '%' . $search . '%';
+            $params = [
+                ':search_code' => $searchPattern,
+                ':search_name' => $searchPattern,
+                ':search_type' => $searchPattern,
+                ':search_contact' => $searchPattern,
+                ':search_province' => $searchPattern,
+                ':search_island' => $searchPattern,
+            ];
         }
 
         $countStmt = $pdo->prepare("
@@ -346,7 +354,7 @@ foreach ($results as $row) {
 
 ob_start();
 ?>
-<form method="GET" action="" class="d-flex flex-wrap gap-2 align-items-center">
+<form method="GET" action="" class="data-hub-search-form">
     <div class="input-group input-group-flat" style="min-width: 360px;">
         <span class="input-group-text">
             <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-1" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
