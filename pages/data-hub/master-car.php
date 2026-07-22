@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-require_once dirname(__DIR__) . '/application/configs/page_bootstrap.php';
-require_once dirname(__DIR__) . '/application/configs/shop_pdo.php';
-require_once dirname(__DIR__) . '/application/configs/csrf.php';
-require_once dirname(__DIR__) . '/application/configs/pagination.php';
+require_once dirname(__DIR__, 2) . '/application/configs/page_bootstrap.php';
+require_once dirname(__DIR__, 2) . '/application/configs/shop_pdo.php';
+require_once dirname(__DIR__, 2) . '/application/configs/csrf.php';
+require_once dirname(__DIR__, 2) . '/application/configs/pagination.php';
 
 bootstrap_page(null, false);
 
@@ -246,14 +246,14 @@ $tableEmptyMessage = 'No cars found.';
 <body>
 	<script src="/assets/dist/js/tabler-theme.js"></script>
 	<div class="page">
-		<?php include __DIR__ . '/../templates/sidebar.php'; ?>
+		<?php include dirname(__DIR__, 2) . '/templates/sidebar.php'; ?>
 		<div class="page-wrapper">
 			<div class="page-header d-print-none"><div class="container-xl"><div class="row g-2 align-items-center"><div class="col"><div class="page-pretitle">BRIX Data Hub</div><h1 class="page-title">Master Car</h1></div></div></div></div>
 			<main class="page-body"><div class="container-xl">
 				<?php if ($message !== ''): ?><div class="alert alert-success"><?= master_car_esc($message) ?></div><?php endif; ?>
 				<?php if ($error !== ''): ?><div class="alert alert-danger"><?= master_car_esc($error) ?></div><?php endif; ?>
 				<?php if ($dbError !== ''): ?><div class="alert alert-danger"><?= master_car_esc($dbError) ?></div><?php endif; ?>
-				<div class="row row-cards"><div class="col-12"><?php include __DIR__ . '/../templates/data-hub-table.php'; ?></div></div>
+				<div class="row row-cards"><div class="col-12"><?php include dirname(__DIR__, 2) . '/templates/data-hub-table.php'; ?></div></div>
 			</div></main>
 		</div>
 	</div>

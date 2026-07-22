@@ -196,6 +196,15 @@ $routes = [
 		'/shop/pricing' => 'shop_pricing',
 		'/shop/referrals' => 'shop_referrals',
 		'/user-activity' => 'user_activity',
+		'/billing/dashboard' => 'billing_dashboard',
+		'/billing/customers' => 'billing_customers',
+		'/billing/customers/sticker' => 'billing_customer_sticker',
+		'/billing/invoices' => 'billing_invoices',
+		'/billing/invoices/preview' => 'billing_invoice_preview',
+		'/billing/invoices/pdf' => 'billing_invoice_pdf',
+		'/billing/payments' => 'billing_payments',
+		'/billing/exports' => 'billing_exports',
+		'/billing/migration' => 'billing_migration',
 	],
 	'POST' => [
 		'/login' => 'login_action',
@@ -210,6 +219,11 @@ $routes = [
 		'/api/shipping-quote' => 'api_shipping_quote',
 		'/shop/pricing' => 'shop_pricing',
 		'/shop/referrals' => 'shop_referrals',
+		'/billing/customers' => 'billing_customers',
+		'/billing/invoices' => 'billing_invoices',
+		'/billing/payments' => 'billing_payments',
+		'/billing/exports' => 'billing_exports',
+		'/billing/migration' => 'billing_migration',
 	],
 ];
 
@@ -243,28 +257,28 @@ switch ($action) {
 		require BASE_PATH . '/pages/dashboard.php';
 		break;
 	case 'master_article':
-		require BASE_PATH . '/pages/master-article.php';
+		require BASE_PATH . '/pages/writer/master-article.php';
 		break;
 	case 'master_article_create':
-		require BASE_PATH . '/pages/master-article-create.php';
+		require BASE_PATH . '/pages/writer/master-article-create.php';
 		break;
 	case 'master_article_update':
-		require BASE_PATH . '/pages/master-article-update.php';
+		require BASE_PATH . '/pages/writer/master-article-update.php';
 		break;
 	case 'master_article_next_code':
 		run_controller('/application/controllers/master-article/NextCodeController.php');
 		break;
 	case 'master_brand':
-		require BASE_PATH . '/pages/master-brand.php';
+		require BASE_PATH . '/pages/data-hub/master-brand.php';
 		break;
 	case 'master_car':
-		require BASE_PATH . '/pages/master-car.php';
+		require BASE_PATH . '/pages/data-hub/master-car.php';
 		break;
 	case 'master_distributor':
-		require BASE_PATH . '/pages/master-distributor.php';
+		require BASE_PATH . '/pages/data-hub/master-distributor.php';
 		break;
 	case 'master_product':
-		require BASE_PATH . '/pages/master-product.php';
+		require BASE_PATH . '/pages/data-hub/master-product.php';
 		break;
 	case 'api_address_search':
 		run_controller('/application/controllers/shipping/AddressSearchController.php');
@@ -276,28 +290,55 @@ switch ($action) {
 		run_controller('/application/controllers/shipping/QuoteController.php');
 		break;
 	case 'shop_dashboard':
-		require BASE_PATH . '/pages/shop-dashboard.php';
+		require BASE_PATH . '/pages/shop/dashboard.php';
 		break;
 	case 'shop_orders':
-		require BASE_PATH . '/pages/shop-orders.php';
+		require BASE_PATH . '/pages/shop/orders.php';
 		break;
 	case 'shop_customers':
-		require BASE_PATH . '/pages/shop-customers.php';
+		require BASE_PATH . '/pages/shop/customers.php';
 		break;
 	case 'shop_order_preview':
-		require BASE_PATH . '/pages/shop-order-preview.php';
+		require BASE_PATH . '/pages/shop/order-preview.php';
 		break;
 	case 'shop_order_download':
-		require BASE_PATH . '/pages/shop-order-download.php';
+		require BASE_PATH . '/pages/shop/order-download.php';
 		break;
 	case 'shop_pricing':
-		require BASE_PATH . '/pages/shop-pricing.php';
+		require BASE_PATH . '/pages/shop/pricing.php';
 		break;
 	case 'shop_referrals':
-		require BASE_PATH . '/pages/shop-referrals.php';
+		require BASE_PATH . '/pages/shop/referrals.php';
 		break;
 	case 'user_activity':
-		require BASE_PATH . '/pages/user-activity.php';
+		require BASE_PATH . '/pages/analytics/user-activity.php';
+		break;
+	case 'billing_dashboard':
+		require BASE_PATH . '/pages/billing/dashboard.php';
+		break;
+	case 'billing_customers':
+		require BASE_PATH . '/pages/billing/customers.php';
+		break;
+	case 'billing_customer_sticker':
+		require BASE_PATH . '/pages/billing/customer-sticker.php';
+		break;
+	case 'billing_invoices':
+		require BASE_PATH . '/pages/billing/invoices.php';
+		break;
+	case 'billing_invoice_preview':
+		require BASE_PATH . '/pages/billing/invoice-preview.php';
+		break;
+	case 'billing_invoice_pdf':
+		require BASE_PATH . '/pages/billing/invoice-pdf.php';
+		break;
+	case 'billing_payments':
+		require BASE_PATH . '/pages/billing/payments.php';
+		break;
+	case 'billing_exports':
+		require BASE_PATH . '/pages/billing/exports.php';
+		break;
+	case 'billing_migration':
+		require BASE_PATH . '/pages/billing/migration.php';
 		break;
 	default:
 		http_response_code(404);

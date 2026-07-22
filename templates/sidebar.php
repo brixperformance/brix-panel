@@ -31,12 +31,37 @@ $analyticsRoutes = [
 	'/user-activity',
 ];
 
+$billingRoutes = [
+	'/billing/dashboard',
+	'/billing/customers',
+	'/billing/invoices',
+	'/billing/invoices/preview',
+	'/billing/payments',
+	'/billing/exports',
+	'/billing/migration',
+];
+
 $isMasterOpen    = in_array($currentPath, $masterRoutes, true);
 $isWriterOpen    = in_array($currentPath, $writerRoutes, true);
 $isShopOpen      = in_array($currentPath, $shopRoutes, true);
 $isAnalyticsOpen = in_array($currentPath, $analyticsRoutes, true);
+$isBillingOpen   = in_array($currentPath, $billingRoutes, true);
 
 $menuGroups = [
+	[
+		'id' => 'sidebar-billing',
+		'title' => 'BRIX Billing',
+		'icon' => 'cash',
+		'open' => $isBillingOpen,
+		'items' => [
+			['href' => '/billing/dashboard', 'label' => 'Billing Dashboard'],
+			['href' => '/billing/customers', 'label' => 'Customers'],
+			['href' => '/billing/invoices', 'label' => 'Invoices'],
+			['href' => '/billing/payments', 'label' => 'Payments'],
+			['href' => '/billing/exports', 'label' => 'Accounting Exports'],
+			['href' => '/billing/migration', 'label' => 'Migration Center'],
+		],
+	],
 	[
 		'id' => 'sidebar-data-hub',
 		'title' => 'BRIX Data Hub',
@@ -90,6 +115,7 @@ function sidebar_icon(string $name): string
 		'receipt' => '<path d="M5 3m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v14l-3 -2l-2 2l-2 -2l-2 2l-2 -2l-3 2z" /><path d="M9 7l6 0" /><path d="M9 11l6 0" />',
 		'shop' => '<path d="M3 9l1 -6h16l1 6" /><path d="M3 9a2 2 0 0 0 4 0a2 2 0 0 0 4 0a2 2 0 0 0 4 0a2 2 0 0 0 4 0" /><path d="M5 9v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1 -1v-10" />',
 		'activity' => '<path d="M3 12h4l3 8l4 -16l3 8h4" />',
+		'cash' => '<path d="M7 9m0 2a2 2 0 1 0 0 -4a2 2 0 0 0 0 4" /><path d="M17 9m0 2a2 2 0 1 0 0 -4a2 2 0 0 0 0 4" /><path d="M7 15m0 2a2 2 0 1 0 0 -4a2 2 0 0 0 0 4" /><path d="M17 15m0 2a2 2 0 1 0 0 -4a2 2 0 0 0 0 4" /><path d="M12 3v18" />',
 		default => '',
 	};
 }

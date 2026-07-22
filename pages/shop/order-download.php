@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once dirname(__DIR__) . '/application/configs/page_bootstrap.php';
+require_once dirname(__DIR__, 2) . '/application/configs/page_bootstrap.php';
 
 bootstrap_page(null, false);
 

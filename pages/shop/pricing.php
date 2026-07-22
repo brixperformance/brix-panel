@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-require_once dirname(__DIR__) . '/application/configs/page_bootstrap.php';
-require_once dirname(__DIR__) . '/application/configs/shop_pdo.php';
-require_once dirname(__DIR__) . '/application/configs/csrf.php';
-require_once dirname(__DIR__) . '/application/models/ProductDisplay.php';
-require_once dirname(__DIR__) . '/application/models/ProductPricing.php';
+require_once dirname(__DIR__, 2) . '/application/configs/page_bootstrap.php';
+require_once dirname(__DIR__, 2) . '/application/configs/shop_pdo.php';
+require_once dirname(__DIR__, 2) . '/application/configs/csrf.php';
+require_once dirname(__DIR__, 2) . '/application/models/ProductDisplay.php';
+require_once dirname(__DIR__, 2) . '/application/models/ProductPricing.php';
 
 bootstrap_page(null, false);
 
@@ -478,7 +478,7 @@ function shop_pricing_rule_form(
     <script src="/assets/dist/js/tabler-theme.js"></script>
 
     <div class="page">
-        <?php include __DIR__ . '/../templates/sidebar.php'; ?>
+        <?php include dirname(__DIR__, 2) . '/templates/sidebar.php'; ?>
 
         <div class="page-wrapper">
             <div class="page-header d-print-none">

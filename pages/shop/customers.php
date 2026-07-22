@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-require_once dirname(__DIR__) . '/application/configs/page_bootstrap.php';
-require_once dirname(__DIR__) . '/application/configs/shop_pdo.php';
+require_once dirname(__DIR__, 2) . '/application/configs/page_bootstrap.php';
+require_once dirname(__DIR__, 2) . '/application/configs/shop_pdo.php';
 
 bootstrap_page(null, false);
 
@@ -174,7 +174,7 @@ function shop_customers_url(array $changes = []): string
 <body>
 <script src="/assets/dist/js/tabler-theme.js"></script>
 <div class="page">
-    <?php include __DIR__ . '/../templates/sidebar.php'; ?>
+    <?php include dirname(__DIR__, 2) . '/templates/sidebar.php'; ?>
     <div class="page-wrapper">
         <div class="page-header d-print-none"><div class="container-xl"><div class="row g-2 align-items-center"><div class="col"><div class="page-pretitle">BRIX Shop</div><h1 class="page-title">Customers</h1></div></div></div></div>
         <main class="page-body"><div class="container-xl">

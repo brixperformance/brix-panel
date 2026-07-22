@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-require_once dirname(__DIR__) . '/application/configs/page_bootstrap.php';
-require_once dirname(__DIR__) . '/application/configs/lp_pdo.php';
-require_once dirname(__DIR__) . '/application/configs/csrf.php';
-require_once dirname(__DIR__) . '/application/configs/pagination.php';
+require_once dirname(__DIR__, 2) . '/application/configs/page_bootstrap.php';
+require_once dirname(__DIR__, 2) . '/application/configs/lp_pdo.php';
+require_once dirname(__DIR__, 2) . '/application/configs/csrf.php';
+require_once dirname(__DIR__, 2) . '/application/configs/pagination.php';
 
 bootstrap_page(null, false);
 
@@ -438,7 +438,7 @@ $provincesJson = json_encode($provinces, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED
 <body>
     <script src="/assets/dist/js/tabler-theme.js"></script>
     <div class="page">
-        <?php include __DIR__ . '/../templates/sidebar.php'; ?>
+        <?php include dirname(__DIR__, 2) . '/templates/sidebar.php'; ?>
         <div class="page-wrapper">
             <div class="page-header d-print-none">
                 <div class="container-xl">
@@ -464,7 +464,7 @@ $provincesJson = json_encode($provinces, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED
 
                     <div class="row row-cards">
                         <div class="col-12">
-                            <?php include __DIR__ . '/../templates/data-hub-table.php'; ?>
+                            <?php include dirname(__DIR__, 2) . '/templates/data-hub-table.php'; ?>
                         </div>
                     </div>
                 </div>

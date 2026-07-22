@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-require_once dirname(__DIR__) . '/application/configs/page_bootstrap.php';
-require_once dirname(__DIR__) . '/application/configs/csrf.php';
-require_once dirname(__DIR__) . '/application/configs/db_connections.php';
-require_once dirname(__DIR__) . '/application/configs/article_media.php';
-require_once dirname(__DIR__) . '/application/models/master-article/MasterArticleWriter.php';
+require_once dirname(__DIR__, 2) . '/application/configs/page_bootstrap.php';
+require_once dirname(__DIR__, 2) . '/application/configs/csrf.php';
+require_once dirname(__DIR__, 2) . '/application/configs/db_connections.php';
+require_once dirname(__DIR__, 2) . '/application/configs/article_media.php';
+require_once dirname(__DIR__, 2) . '/application/models/master-article/MasterArticleWriter.php';
 
 bootstrap_page(null, false);
 
@@ -190,5 +190,4 @@ $articleBackHref = '/master-article';
 $articleErrors = $articleError !== '' ? [$articleError] : [];
 $articleStorage = get_article_media_config();
 
-require dirname(__DIR__) . '/templates/master-article-editor.php';
-
+require dirname(__DIR__, 2) . '/templates/master-article-editor.php';

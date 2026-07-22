@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once dirname(__DIR__) . '/application/configs/page_bootstrap.php';
+require_once dirname(__DIR__, 2) . '/application/configs/page_bootstrap.php';
 
 $pageData = bootstrap_page('/application/controllers/master-island/ReadController.php');
 extract($pageData, EXTR_SKIP);
@@ -110,10 +110,10 @@ $tableEmptyMessage = 'No islands found.';
 <body>
 	<script src="/assets/dist/js/tabler-theme.js"></script>
 	<div class="page">
-		<?php include __DIR__ . '/../templates/sidebar.php'; ?>
+		<?php include dirname(__DIR__, 2) . '/templates/sidebar.php'; ?>
 		<div class="page-wrapper">
 			<div class="page-header d-print-none"><div class="container-xl"><div class="row g-2 align-items-center"><div class="col"><div class="page-pretitle">BRIX Data Hub</div><h1 class="page-title">Master Island</h1></div></div></div></div>
-			<main class="page-body"><div class="container-xl"><div class="row row-cards"><div class="col-12"><?php include __DIR__ . '/../templates/data-hub-table.php'; ?></div></div></div></main>
+			<main class="page-body"><div class="container-xl"><div class="row row-cards"><div class="col-12"><?php include dirname(__DIR__, 2) . '/templates/data-hub-table.php'; ?></div></div></div></main>
 		</div>
 	</div>
 

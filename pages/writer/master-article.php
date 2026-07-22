@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-require_once dirname(__DIR__) . '/application/configs/page_bootstrap.php';
-require_once dirname(__DIR__) . '/application/configs/pagination.php';
-require_once dirname(__DIR__) . '/application/configs/db_connections.php';
-require_once dirname(__DIR__) . '/application/models/master-article/MasterArticleView.php';
+require_once dirname(__DIR__, 2) . '/application/configs/page_bootstrap.php';
+require_once dirname(__DIR__, 2) . '/application/configs/pagination.php';
+require_once dirname(__DIR__, 2) . '/application/configs/db_connections.php';
+require_once dirname(__DIR__, 2) . '/application/models/master-article/MasterArticleView.php';
 
 bootstrap_page(null, false);
 
@@ -173,7 +173,7 @@ $tableMobile = true;
 <body>
     <script src="/assets/dist/js/tabler-theme.js"></script>
     <div class="page">
-        <?php include __DIR__ . '/../templates/sidebar.php'; ?>
+        <?php include dirname(__DIR__, 2) . '/templates/sidebar.php'; ?>
         <div class="page-wrapper">
             <div class="page-header d-print-none">
                 <div class="container-xl">
@@ -193,7 +193,7 @@ $tableMobile = true;
 
                     <div class="row row-cards">
                         <div class="col-12">
-                            <?php include __DIR__ . '/../templates/data-hub-table.php'; ?>
+                            <?php include dirname(__DIR__, 2) . '/templates/data-hub-table.php'; ?>
                         </div>
                     </div>
                 </div>

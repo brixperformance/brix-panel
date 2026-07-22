@@ -46,6 +46,16 @@ function get_database_config(string $connection = 'lp'): array
             'driver' => ['SHOP_DB_DRIVER', 'BRIX_SHOP_DB_DRIVER', 'DB_DRIVER'],
             'charset' => ['SHOP_DB_CHARSET', 'BRIX_SHOP_DB_CHARSET', 'DB_CHARSET'],
         ],
+        'billing' => [
+            'name' => 'brix-billing',
+            'host' => ['BILLING_DB_HOST', 'BRIX_BILLING_DB_HOST'],
+            'dbname' => ['BILLING_DB_NAME', 'BRIX_BILLING_DB_NAME'],
+            'username' => ['BILLING_DB_USER', 'BRIX_BILLING_DB_USER'],
+            'password' => ['BILLING_DB_PASS', 'BRIX_BILLING_DB_PASS'],
+            'port' => ['BILLING_DB_PORT', 'BRIX_BILLING_DB_PORT'],
+            'driver' => ['BILLING_DB_DRIVER', 'BRIX_BILLING_DB_DRIVER'],
+            'charset' => ['BILLING_DB_CHARSET', 'BRIX_BILLING_DB_CHARSET'],
+        ],
     ];
 
     if (!isset($map[$normalized])) {

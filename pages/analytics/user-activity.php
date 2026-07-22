@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-require_once dirname(__DIR__) . '/application/configs/page_bootstrap.php';
-require_once dirname(__DIR__) . '/application/models/UserActivity.php';
+require_once dirname(__DIR__, 2) . '/application/configs/page_bootstrap.php';
+require_once dirname(__DIR__, 2) . '/application/models/UserActivity.php';
 
 bootstrap_page();
 
@@ -194,7 +194,7 @@ $timelineValuesJson = json_encode(array_map('intval', array_column($timeline, 'v
 <body>
     <script src="/assets/dist/js/tabler-theme.js"></script>
     <div class="page">
-        <?php include __DIR__ . '/../templates/sidebar.php'; ?>
+        <?php include dirname(__DIR__, 2) . '/templates/sidebar.php'; ?>
         <div class="page-wrapper">
             <div class="page-header d-print-none">
                 <div class="container-xl">

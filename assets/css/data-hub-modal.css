@@ -16,6 +16,8 @@
 
 .modal-content {
 	width: min(100%, 32rem);
+	max-height: calc(100vh - 3rem);
+	overflow-y: auto;
 	background: var(--brix-surface-raised);
 	border: 1px solid var(--brix-border-strong);
 	border-radius: var(--tblr-border-radius-xl);
@@ -25,6 +27,10 @@
 
 .modal-content.modal-content-lg {
 	width: min(100%, 56rem);
+}
+
+.modal-content.modal-content-xl {
+	width: min(96vw, 92rem);
 }
 
 .modal-content h3 {
@@ -50,8 +56,10 @@
 	color: var(--tblr-body-color);
 }
 
+.form-row input:not([type]),
 .form-row input[type="text"],
 .form-row input[type="date"],
+.form-row input[type="datetime-local"],
 .form-row input[type="number"],
 .form-row input[type="password"],
 .form-row input[type="search"],
