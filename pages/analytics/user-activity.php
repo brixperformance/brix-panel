@@ -138,7 +138,7 @@ foreach ($topPageVisits as $pageVisit) {
     <link href="/assets/dist/css/tabler-themes.css" rel="stylesheet"/>
     <link href="/preview/css/demo.css" rel="stylesheet"/>
     <link href="/assets/css/dashboard.css" rel="stylesheet"/>
-    <link href="/assets/css/user-activity.css" rel="stylesheet"/>
+    <link href="/assets/css/user-activity.css?v=<?= filemtime(BASE_PATH . '/assets/css/user-activity.css') ?>" rel="stylesheet"/>
     <style>
         .activity-log-table { table-layout: fixed; min-width: 980px; }
         .activity-log-table__time { width: 11rem; }
@@ -376,7 +376,7 @@ foreach ($topPageVisits as $pageVisit) {
 
     <script src="/assets/dist/js/tabler.js"></script>
     <script src="/assets/dist/tabler-dev/core/libs/apexcharts/dist/apexcharts.min.js"></script>
-    <script src="/assets/js/analytics/user-activity.js" defer></script>
+    <script src="/assets/js/analytics/user-activity.js?v=<?= filemtime(BASE_PATH . '/assets/js/analytics/user-activity.js') ?>" defer></script>
     <script src="/assets/js/idle-timeout.js" defer></script>
 </body>
 </html>
