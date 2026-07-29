@@ -301,6 +301,113 @@ function user_activity_compare_ranges(array $ranges, string $metric = 'events', 
     ];
 }
 
+function user_activity_compare_period(string $period, string $metric = 'events', string $pagePath = ''): array
+{
+    $allowedPeriods = ['1d', '3d', '7d', '14d', '1m'];
+    if (!in_array($period, $allowedPeriods, true)) {
+        throw new InvalidArgumentException('Period tidak valid.');
+    }
+    $timezone = new DateTimeZone('Asia/Jakarta');
+    $today = new DateTimeImmutable('today', $timezone);
+
+    if ($period === '1d') {
+        return user_activity_compare_hours($today, $metric, $pagePath);
+    }
+
+    if ($period === '1m') {
+        $currentStart = $today->modify('first day of this month');
+        $elapsedDays = ((int) $currentStart->diff($today)->days) + 1;
+        $previousStart = $currentStart->modify('-1 month');
+        $previousMonthEnd = $currentStart->modify('-1 day');
+        $previousCandidateEnd = $previousStart->modify('+' . ($elapsedDays - 1) . ' days');
+        $previousEnd = $previousCandidateEnd > $previousMonthEnd ? $previousMonthEnd : $previousCandidateEnd;
+        return user_activity_compare_ranges([
+            ['label' => 'Current MTD', 'start' => $currentStart->format('Y-m-d'), 'end' => $today->format('Y-m-d')],
+            ['label' => 'Previous month', 'start' => $previousStart->format('Y-m-d'), 'end' => $previousEnd->format('Y-m-d')],
+        ], $metric, $pagePath);
+    }
+
+    $days = (int) substr($period, 0, -1);
+    $currentStart = $today->modify('-' . ($days - 1) . ' days');
+    $previousEnd = $currentStart->modify('-1 day');
+    $previousStart = $previousEnd->modify('-' . ($days - 1) . ' days');
+    return user_activity_compare_ranges([
+        ['label' => 'Current', 'start' => $currentStart->format('Y-m-d'), 'end' => $today->format('Y-m-d')],
+        ['label' => 'Previous', 'start' => $previousStart->format('Y-m-d'), 'end' => $previousEnd->format('Y-m-d')],
+    ], $metric, $pagePath);
+}
+
+function user_activity_compare_hours(DateTimeImmutable $day, string $metric, string $pagePath = ''): array
+{
+    $metricMap = [
+        'events' => ['aggregate' => 'COUNT(*)', 'event' => null],
+        'page_views' => ['aggregate' => 'COUNT(*)', 'event' => 'page_view'],
+        'clicks' => ['aggregate' => 'COUNT(*)', 'event' => 'click'],
+        'unique_users' => ['aggregate' => 'COUNT(DISTINCT COALESCE(lua_user_id, lua_session_id))', 'event' => null],
+    ];
+    if (!isset($metricMap[$metric])) {
+        throw new InvalidArgumentException('Metric tidak valid.');
+    }
+    $days = [
+        ['id' => 1, 'label' => 'Today', 'date' => $day],
+        ['id' => 2, 'label' => 'Yesterday', 'date' => $day->modify('-1 day')],
+    ];
+    $queries = [];
+    $params = [];
+    foreach ($days as $item) {
+        $conditions = ['lua_created_at >= ?', 'lua_created_at < ?'];
+        $rangeParams = [$item['date']->format('Y-m-d 00:00:00'), $item['date']->modify('+1 day')->format('Y-m-d 00:00:00')];
+        if ($metricMap[$metric]['event'] !== null) {
+            $conditions[] = 'lua_event_type = ?';
+            $rangeParams[] = $metricMap[$metric]['event'];
+        }
+        if ($metric === 'unique_users') {
+            $conditions[] = 'COALESCE(lua_user_id, lua_session_id) IS NOT NULL';
+        }
+        if ($pagePath !== '') {
+            $conditions[] = 'lua_page_path = ?';
+            $rangeParams[] = $pagePath;
+        }
+        $queries[] = 'SELECT ' . $item['id'] . ' AS range_id, HOUR(lua_created_at) AS bucket_hour,
+            ' . $metricMap[$metric]['aggregate'] . ' AS value
+            FROM log_user_activity WHERE ' . implode(' AND ', $conditions) . '
+            GROUP BY HOUR(lua_created_at)';
+        array_push($params, ...$rangeParams);
+    }
+    $rows = user_activity_rows(implode(' UNION ALL ', $queries), $params);
+    $counts = [];
+    foreach ($rows as $row) {
+        $counts[(int) $row['range_id']][(int) $row['bucket_hour']] = (int) $row['value'];
+    }
+    $series = [];
+    foreach ($days as $item) {
+        $values = [];
+        $dates = [];
+        for ($hour = 0; $hour < 24; $hour++) {
+            $values[] = $counts[$item['id']][$hour] ?? 0;
+            $dates[] = $item['date']->format('Y-m-d') . ' ' . sprintf('%02d:00', $hour);
+        }
+        $total = array_sum($values);
+        $series[] = [
+            'label' => $item['label'] . ' · ' . $item['date']->format('d M Y'),
+            'start' => $item['date']->format('Y-m-d'),
+            'end' => $item['date']->format('Y-m-d'),
+            'days' => 1,
+            'dates' => $dates,
+            'values' => $values,
+            'total' => $total,
+            'daily_average' => $total,
+        ];
+    }
+    return [
+        'timezone' => 'Asia/Jakarta',
+        'granularity' => 'hour',
+        'metric' => $metric,
+        'axis' => array_map(static fn (int $hour): string => sprintf('%02d:00', $hour), range(0, 23)),
+        'series' => $series,
+    ];
+}
+
 function user_activity_summary(): array
 {
     return [

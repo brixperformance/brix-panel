@@ -119,10 +119,6 @@ foreach ($topPageVisits as $pageVisit) {
     $topPageVisitMax = max($topPageVisitMax, (int) $pageVisit['value']);
 }
 
-$comparisonEnd = new DateTimeImmutable('today');
-$comparisonStart = $comparisonEnd->modify('-6 days');
-$previousEnd = $comparisonStart->modify('-1 day');
-$previousStart = $previousEnd->modify('-6 days');
 ?>
 <!doctype html>
 <html lang="en">
@@ -237,32 +233,13 @@ $previousStart = $previousEnd->modify('-6 days');
 
                     <div class="row row-cards mb-3">
                         <div class="col-lg-8">
-                            <div class="card h-100" id="activity-comparison" data-page-path="<?= user_activity_esc($pagePath) ?>" data-today="<?= date('Y-m-d') ?>">
-                                <div class="card-header"><div><h3 class="card-title mb-1">Activity Timeline Comparison</h3><div class="text-secondary small">Daily comparison in WIB · ranges align by Day 1…N</div></div></div>
+                            <div class="card h-100" id="activity-comparison" data-page-path="<?= user_activity_esc($pagePath) ?>">
+                                <div class="card-header"><div><h3 class="card-title mb-1">Activity Timeline Comparison</h3><div class="text-secondary small" id="comparison-period-note">Current 7 days vs immediately previous 7 days · WIB</div></div></div>
                                 <div class="card-body border-bottom">
-                                    <div class="row g-2 align-items-end mb-3">
-                                        <div class="col-md-3"><label class="form-label">Metric</label><select class="form-select" id="comparison-metric"><option value="events">Total events</option><option value="page_views">Page views</option><option value="clicks">Clicks</option><option value="unique_users">Unique users</option></select></div>
-                                        <div class="col-md-5"><label class="form-label">Presets</label><div class="btn-list"><button class="btn btn-sm comparison-preset" data-preset="7">Last 7 vs Previous 7</button><button class="btn btn-sm comparison-preset" data-preset="30">Last 30 vs Previous 30</button><button class="btn btn-sm comparison-preset" data-preset="month">This vs Previous Month</button></div></div>
-                                        <div class="col-md-4 text-md-end"><button class="btn btn-outline-primary" id="comparison-add">+ Add comparison</button></div>
+                                    <div class="row g-2 align-items-end">
+                                        <div class="col-md-4"><label class="form-label">Period</label><select class="form-select" id="comparison-period"><option value="1d">1 Day</option><option value="3d">3 Days</option><option value="7d" selected>7 Days</option><option value="14d">14 Days</option><option value="1m">1 Month</option></select></div>
+                                        <div class="col-md-4"><label class="form-label">Metric</label><select class="form-select" id="comparison-metric"><option value="events">Total events</option><option value="page_views">Page views</option><option value="clicks">Clicks</option><option value="unique_users">Unique users</option></select></div>
                                     </div>
-                                    <div id="comparison-ranges">
-                                        <div class="comparison-range">
-                                            <input class="form-control comparison-label" value="Current" aria-label="Range label">
-                                            <input class="form-control comparison-start" type="date" value="<?= $comparisonStart->format('Y-m-d') ?>" max="<?= date('Y-m-d') ?>">
-                                            <span>to</span>
-                                            <input class="form-control comparison-end" type="date" value="<?= $comparisonEnd->format('Y-m-d') ?>" max="<?= date('Y-m-d') ?>">
-                                            <button class="btn btn-icon comparison-remove" type="button" aria-label="Remove range">×</button>
-                                        </div>
-                                        <div class="comparison-range">
-                                            <input class="form-control comparison-label" value="Previous" aria-label="Range label">
-                                            <input class="form-control comparison-start" type="date" value="<?= $previousStart->format('Y-m-d') ?>" max="<?= date('Y-m-d') ?>">
-                                            <span>to</span>
-                                            <input class="form-control comparison-end" type="date" value="<?= $previousEnd->format('Y-m-d') ?>" max="<?= date('Y-m-d') ?>">
-                                            <button class="btn btn-icon comparison-remove" type="button" aria-label="Remove range">×</button>
-                                        </div>
-                                    </div>
-                                    <div class="d-flex gap-2 mt-3"><button class="btn btn-primary" id="comparison-apply">Apply comparison</button><button class="btn" id="comparison-reset">Reset</button></div>
-                                    <div class="alert alert-warning mt-3 mb-0 d-none" id="comparison-overlap">Ranges overlap; the same event may appear in more than one series.</div>
                                     <div class="alert alert-danger mt-3 mb-0 d-none" id="comparison-error"></div>
                                 </div>
                                 <div class="card-body">

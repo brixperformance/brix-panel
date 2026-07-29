@@ -15,10 +15,10 @@ if (empty($_SESSION['logged_in'])) {
 header('Cache-Control: private, no-store');
 
 try {
-    $ranges = $_GET['ranges'] ?? [];
+    $period = trim((string) ($_GET['period'] ?? '7d'));
     $metric = trim((string) ($_GET['metric'] ?? 'events'));
     $pagePath = user_activity_truncate($_GET['page_path'] ?? '', 255);
-    $comparison = user_activity_compare_ranges(is_array($ranges) ? $ranges : [], $metric, $pagePath);
+    $comparison = user_activity_compare_period($period, $metric, $pagePath);
     send_json_response(['success' => true] + $comparison);
 } catch (InvalidArgumentException $exception) {
     send_json_response(['success' => false, 'message' => $exception->getMessage()], 422);
