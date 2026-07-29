@@ -176,6 +176,131 @@ function user_activity_timeline_for_date(string $date): array
     return $timeline;
 }
 
+function user_activity_compare_ranges(array $ranges, string $metric = 'events', string $pagePath = ''): array
+{
+    $metricMap = [
+        'events' => ['aggregate' => 'COUNT(*)', 'event' => null],
+        'page_views' => ['aggregate' => 'COUNT(*)', 'event' => 'page_view'],
+        'clicks' => ['aggregate' => 'COUNT(*)', 'event' => 'click'],
+        'unique_users' => [
+            'aggregate' => 'COUNT(DISTINCT COALESCE(lua_user_id, lua_session_id))',
+            'event' => null,
+        ],
+    ];
+    if (!isset($metricMap[$metric])) {
+        throw new InvalidArgumentException('Metric tidak valid.');
+    }
+    if (!$ranges || count($ranges) > 3) {
+        throw new InvalidArgumentException('Pilih satu sampai tiga date ranges.');
+    }
+
+    $timezone = new DateTimeZone('Asia/Jakarta');
+    $today = new DateTimeImmutable('today', $timezone);
+    $validated = [];
+    foreach (array_values($ranges) as $index => $range) {
+        if (!is_array($range)) {
+            throw new InvalidArgumentException('Date range tidak valid.');
+        }
+        $startText = trim((string) ($range['start'] ?? ''));
+        $endText = trim((string) ($range['end'] ?? ''));
+        $start = DateTimeImmutable::createFromFormat('!Y-m-d', $startText, $timezone);
+        $end = DateTimeImmutable::createFromFormat('!Y-m-d', $endText, $timezone);
+        if (!$start || $start->format('Y-m-d') !== $startText || !$end || $end->format('Y-m-d') !== $endText) {
+            throw new InvalidArgumentException('Tanggal harus menggunakan format YYYY-MM-DD.');
+        }
+        if ($start > $end) {
+            throw new InvalidArgumentException('Start date tidak boleh setelah end date.');
+        }
+        if ($end > $today) {
+            throw new InvalidArgumentException('Date range tidak boleh melewati hari ini.');
+        }
+        $days = ((int) $start->diff($end)->days) + 1;
+        if ($days > 90) {
+            throw new InvalidArgumentException('Maksimal 90 hari per date range.');
+        }
+        $label = user_activity_truncate($range['label'] ?? '', 40);
+        $validated[] = [
+            'id' => $index + 1,
+            'label' => $label,
+            'start' => $start,
+            'end' => $end,
+            'days' => $days,
+        ];
+    }
+
+    $queries = [];
+    $params = [];
+    foreach ($validated as $range) {
+        $conditions = ['lua_created_at >= ?', 'lua_created_at < ?'];
+        $rangeParams = [
+            $range['start']->format('Y-m-d 00:00:00'),
+            $range['end']->modify('+1 day')->format('Y-m-d 00:00:00'),
+        ];
+        if ($metricMap[$metric]['event'] !== null) {
+            $conditions[] = 'lua_event_type = ?';
+            $rangeParams[] = $metricMap[$metric]['event'];
+        }
+        if ($metric === 'unique_users') {
+            $conditions[] = 'COALESCE(lua_user_id, lua_session_id) IS NOT NULL';
+        }
+        if ($pagePath !== '') {
+            $conditions[] = 'lua_page_path = ?';
+            $rangeParams[] = $pagePath;
+        }
+        $queries[] = 'SELECT ' . (int) $range['id'] . ' AS range_id,
+                DATE(lua_created_at) AS bucket_date,
+                ' . $metricMap[$metric]['aggregate'] . ' AS value
+            FROM log_user_activity
+            WHERE ' . implode(' AND ', $conditions) . '
+            GROUP BY DATE(lua_created_at)';
+        array_push($params, ...$rangeParams);
+    }
+    $rows = user_activity_rows(implode(' UNION ALL ', $queries), $params);
+    $counts = [];
+    foreach ($rows as $row) {
+        $counts[(int) $row['range_id']][(string) $row['bucket_date']] = (int) $row['value'];
+    }
+
+    $maxDays = max(array_column($validated, 'days'));
+    $series = [];
+    foreach ($validated as $range) {
+        $dates = [];
+        $values = [];
+        $total = 0;
+        for ($offset = 0; $offset < $maxDays; $offset++) {
+            if ($offset >= $range['days']) {
+                $dates[] = null;
+                $values[] = null;
+                continue;
+            }
+            $date = $range['start']->modify('+' . $offset . ' days')->format('Y-m-d');
+            $value = $counts[$range['id']][$date] ?? 0;
+            $dates[] = $date;
+            $values[] = $value;
+            $total += $value;
+        }
+        $fallbackLabel = $range['start']->format('d M Y') . ' – ' . $range['end']->format('d M Y');
+        $series[] = [
+            'label' => $range['label'] !== '' ? $range['label'] . ' · ' . $fallbackLabel : $fallbackLabel,
+            'start' => $range['start']->format('Y-m-d'),
+            'end' => $range['end']->format('Y-m-d'),
+            'days' => $range['days'],
+            'dates' => $dates,
+            'values' => $values,
+            'total' => $total,
+            'daily_average' => round($total / $range['days'], 2),
+        ];
+    }
+
+    return [
+        'timezone' => 'Asia/Jakarta',
+        'granularity' => 'day',
+        'metric' => $metric,
+        'axis' => array_map(static fn (int $day): string => 'Day ' . $day, range(1, $maxDays)),
+        'series' => $series,
+    ];
+}
+
 function user_activity_summary(): array
 {
     return [

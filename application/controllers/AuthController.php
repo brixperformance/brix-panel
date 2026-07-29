@@ -29,7 +29,7 @@ if ($result['status'] && $result['data']) {
         $_SESSION['logged_in'] = true;
         $_SESSION['user_id'] = $user['msa_id'];
         $_SESSION['username'] = $user['msa_username'];
-        header("Location: /dashboard");
+        header("Location: /billing/dashboard");
         exit;
     }
 }
@@ -41,7 +41,7 @@ if (!$dbConfigured && $username === 'admin' && $password === 'admin123') {
     $_SESSION['user_id'] = 0;
     $_SESSION['username'] = 'admin';
     $_SESSION['auth_mode'] = 'demo';
-    header("Location: /dashboard");
+    header("Location: /billing/dashboard");
     exit;
 }
 

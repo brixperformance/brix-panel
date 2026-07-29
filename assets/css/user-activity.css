@@ -1,0 +1,29 @@
+.comparison-range {
+    align-items: center;
+    display: grid;
+    gap: .5rem;
+    grid-template-columns: minmax(7rem, 1fr) minmax(9rem, 1fr) auto minmax(9rem, 1fr) auto;
+    margin-bottom: .5rem;
+}
+.comparison-summaries {
+    display: grid;
+    gap: .75rem;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    margin-top: 1rem;
+}
+.comparison-summary {
+    border: 1px solid var(--tblr-border-color);
+    border-left: 4px solid var(--comparison-color);
+    border-radius: var(--tblr-border-radius);
+    padding: .75rem;
+}
+.comparison-empty {
+    color: var(--tblr-secondary);
+    padding: 5rem 1rem;
+    text-align: center;
+}
+@media (max-width: 767.98px) {
+    .comparison-range { grid-template-columns: 1fr 1fr; }
+    .comparison-range span { display: none; }
+    .comparison-label { grid-column: 1 / -1; }
+}

@@ -46,11 +46,6 @@ function user_activity_build_url(array $overrides): string
 $eventType = trim((string) ($_GET['event_type'] ?? ''));
 $pagePath = trim((string) ($_GET['page_path'] ?? ''));
 $searchQuery = trim((string) ($_GET['q'] ?? ''));
-$timelineDate = trim((string) ($_GET['timeline_date'] ?? date('Y-m-d')));
-if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $timelineDate)) {
-    $timelineDate = date('Y-m-d');
-}
-
 $currentPage = max(1, (int) ($_GET['page'] ?? 1));
 $pageSize = 15;
 $dbError = '';
@@ -66,7 +61,6 @@ $eventOptions = [];
 $pageOptions = [];
 $totalRows = 0;
 $totalPages = 1;
-$timeline = [];
 
 try {
     $where = [];
@@ -115,10 +109,8 @@ try {
     $summary = user_activity_summary();
     $eventOptions = user_activity_rows('SELECT DISTINCT lua_event_type AS value FROM log_user_activity ORDER BY lua_event_type ASC');
     $pageOptions = user_activity_rows('SELECT DISTINCT lua_page_path AS value FROM log_user_activity WHERE lua_page_path IS NOT NULL ORDER BY lua_page_path ASC');
-    $timeline = user_activity_timeline_for_date($timelineDate);
 } catch (Throwable $exception) {
     $dbError = 'Activity database belum bisa diakses: ' . $exception->getMessage();
-    $timeline = array_map(static fn (int $hour): array => ['label' => sprintf('%02d:00', $hour), 'value' => 0], range(0, 23));
 }
 
 $topPageVisits = array_slice($summary['top_pages'], 0, 8);
@@ -127,8 +119,10 @@ foreach ($topPageVisits as $pageVisit) {
     $topPageVisitMax = max($topPageVisitMax, (int) $pageVisit['value']);
 }
 
-$timelineLabelsJson = json_encode(array_column($timeline, 'label'), JSON_UNESCAPED_UNICODE);
-$timelineValuesJson = json_encode(array_map('intval', array_column($timeline, 'value')));
+$comparisonEnd = new DateTimeImmutable('today');
+$comparisonStart = $comparisonEnd->modify('-6 days');
+$previousEnd = $comparisonStart->modify('-1 day');
+$previousStart = $previousEnd->modify('-6 days');
 ?>
 <!doctype html>
 <html lang="en">
@@ -148,6 +142,7 @@ $timelineValuesJson = json_encode(array_map('intval', array_column($timeline, 'v
     <link href="/assets/dist/css/tabler-themes.css" rel="stylesheet"/>
     <link href="/preview/css/demo.css" rel="stylesheet"/>
     <link href="/assets/css/dashboard.css" rel="stylesheet"/>
+    <link href="/assets/css/user-activity.css" rel="stylesheet"/>
     <style>
         .activity-log-table { table-layout: fixed; min-width: 980px; }
         .activity-log-table__time { width: 11rem; }
@@ -242,25 +237,40 @@ $timelineValuesJson = json_encode(array_map('intval', array_column($timeline, 'v
 
                     <div class="row row-cards mb-3">
                         <div class="col-lg-8">
-                            <div class="card h-100">
-                                <div class="card-header d-flex align-items-center justify-content-between gap-3 flex-wrap">
-                                    <div>
-                                        <h3 class="card-title mb-1">Activity Timeline</h3>
-                                        <div class="text-secondary small">Hourly events for <?= user_activity_esc($timelineDate) ?></div>
+                            <div class="card h-100" id="activity-comparison" data-page-path="<?= user_activity_esc($pagePath) ?>" data-today="<?= date('Y-m-d') ?>">
+                                <div class="card-header"><div><h3 class="card-title mb-1">Activity Timeline Comparison</h3><div class="text-secondary small">Daily comparison in WIB · ranges align by Day 1…N</div></div></div>
+                                <div class="card-body border-bottom">
+                                    <div class="row g-2 align-items-end mb-3">
+                                        <div class="col-md-3"><label class="form-label">Metric</label><select class="form-select" id="comparison-metric"><option value="events">Total events</option><option value="page_views">Page views</option><option value="clicks">Clicks</option><option value="unique_users">Unique users</option></select></div>
+                                        <div class="col-md-5"><label class="form-label">Presets</label><div class="btn-list"><button class="btn btn-sm comparison-preset" data-preset="7">Last 7 vs Previous 7</button><button class="btn btn-sm comparison-preset" data-preset="30">Last 30 vs Previous 30</button><button class="btn btn-sm comparison-preset" data-preset="month">This vs Previous Month</button></div></div>
+                                        <div class="col-md-4 text-md-end"><button class="btn btn-outline-primary" id="comparison-add">+ Add comparison</button></div>
                                     </div>
-                                    <form method="get" class="d-flex align-items-end gap-2">
-                                        <?php foreach ($_GET as $key => $value): ?>
-                                            <?php if (in_array((string) $key, ['timeline_date', 'page'], true) || is_array($value)) continue; ?>
-                                            <input type="hidden" name="<?= user_activity_esc($key) ?>" value="<?= user_activity_esc($value) ?>">
-                                        <?php endforeach; ?>
-                                        <div>
-                                            <label class="form-label small mb-1">Date</label>
-                                            <input class="form-control form-control-sm" type="date" name="timeline_date" value="<?= user_activity_esc($timelineDate) ?>">
+                                    <div id="comparison-ranges">
+                                        <div class="comparison-range">
+                                            <input class="form-control comparison-label" value="Current" aria-label="Range label">
+                                            <input class="form-control comparison-start" type="date" value="<?= $comparisonStart->format('Y-m-d') ?>" max="<?= date('Y-m-d') ?>">
+                                            <span>to</span>
+                                            <input class="form-control comparison-end" type="date" value="<?= $comparisonEnd->format('Y-m-d') ?>" max="<?= date('Y-m-d') ?>">
+                                            <button class="btn btn-icon comparison-remove" type="button" aria-label="Remove range">×</button>
                                         </div>
-                                        <button type="submit" class="btn btn-primary btn-sm">Apply</button>
-                                    </form>
+                                        <div class="comparison-range">
+                                            <input class="form-control comparison-label" value="Previous" aria-label="Range label">
+                                            <input class="form-control comparison-start" type="date" value="<?= $previousStart->format('Y-m-d') ?>" max="<?= date('Y-m-d') ?>">
+                                            <span>to</span>
+                                            <input class="form-control comparison-end" type="date" value="<?= $previousEnd->format('Y-m-d') ?>" max="<?= date('Y-m-d') ?>">
+                                            <button class="btn btn-icon comparison-remove" type="button" aria-label="Remove range">×</button>
+                                        </div>
+                                    </div>
+                                    <div class="d-flex gap-2 mt-3"><button class="btn btn-primary" id="comparison-apply">Apply comparison</button><button class="btn" id="comparison-reset">Reset</button></div>
+                                    <div class="alert alert-warning mt-3 mb-0 d-none" id="comparison-overlap">Ranges overlap; the same event may appear in more than one series.</div>
+                                    <div class="alert alert-danger mt-3 mb-0 d-none" id="comparison-error"></div>
                                 </div>
-                                <div class="card-body"><div id="chart-activity-timeline" style="min-height: 300px;"></div></div>
+                                <div class="card-body">
+                                    <div id="comparison-loading" class="text-secondary">Loading comparison…</div>
+                                    <div id="comparison-empty" class="comparison-empty d-none">No activity was recorded in the selected ranges.</div>
+                                    <div id="chart-activity-timeline" style="min-height:320px"></div>
+                                    <div id="comparison-summaries" class="comparison-summaries"></div>
+                                </div>
                             </div>
                         </div>
                         <div class="col-lg-4">
@@ -292,7 +302,6 @@ $timelineValuesJson = json_encode(array_map('intval', array_column($timeline, 'v
                     <div class="card mb-3">
                         <div class="card-body">
                             <form method="get" class="row g-3 align-items-end">
-                                <input type="hidden" name="timeline_date" value="<?= user_activity_esc($timelineDate) ?>">
                                 <div class="col-md-3">
                                     <label class="form-label">Event type</label>
                                     <select class="form-select" name="event_type">
@@ -390,23 +399,7 @@ $timelineValuesJson = json_encode(array_map('intval', array_column($timeline, 'v
 
     <script src="/assets/dist/js/tabler.js"></script>
     <script src="/assets/dist/tabler-dev/core/libs/apexcharts/dist/apexcharts.min.js"></script>
-    <script>
-    (function () {
-        var el = document.getElementById('chart-activity-timeline');
-        if (!el || !window.ApexCharts) return;
-
-        new ApexCharts(el, {
-            chart: { type: 'area', height: 300, toolbar: { show: false }, fontFamily: 'inherit', animations: { enabled: false } },
-            series: [{ name: 'Events per hour', data: <?= $timelineValuesJson ?: '[]' ?> }],
-            xaxis: { categories: <?= $timelineLabelsJson ?: '[]' ?>, labels: { rotate: -35 } },
-            colors: ['#206bc4'],
-            dataLabels: { enabled: false },
-            stroke: { curve: 'smooth', width: 2 },
-            fill: { opacity: 0.16 },
-            grid: { strokeDashArray: 4 }
-        }).render();
-    }());
-    </script>
+    <script src="/assets/js/analytics/user-activity.js" defer></script>
     <script src="/assets/js/idle-timeout.js" defer></script>
 </body>
 </html>

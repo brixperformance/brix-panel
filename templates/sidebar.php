@@ -33,6 +33,7 @@ $analyticsRoutes = [
 
 $billingRoutes = [
 	'/billing/dashboard',
+	'/billing/invoice',
 	'/billing/customers',
 	'/billing/invoices',
 	'/billing/invoices/preview',
@@ -54,12 +55,8 @@ $menuGroups = [
 		'icon' => 'cash',
 		'open' => $isBillingOpen,
 		'items' => [
-			['href' => '/billing/dashboard', 'label' => 'Billing Dashboard'],
-			['href' => '/billing/customers', 'label' => 'Customers'],
-			['href' => '/billing/invoices', 'label' => 'Invoices'],
-			['href' => '/billing/payments', 'label' => 'Payments'],
-			['href' => '/billing/exports', 'label' => 'Accounting Exports'],
-			['href' => '/billing/migration', 'label' => 'Migration Center'],
+			['href' => '/billing/dashboard', 'label' => 'Transaction Dashboard'],
+			['href' => '/billing/invoice', 'label' => 'Buat Invoice'],
 		],
 	],
 	[

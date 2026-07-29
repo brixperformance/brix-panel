@@ -36,3 +36,5 @@
 [22-Jul-2026 14:55:14 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2002] Connection refused in /Users/bartolomeus/Documents/projects/clients/brix-performance/brix-panel/application/models/Execute.php:39
 [22-Jul-2026 16:54:18 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2002] Connection refused in /Users/bartolomeus/Documents/projects/clients/brix-performance/brix-panel/application/models/Execute.php:39
 [22-Jul-2026 17:25:20 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2002] Connection refused in /Users/bartolomeus/Documents/projects/clients/brix-performance/brix-panel/application/models/Execute.php:39
+[29-Jul-2026 16:45:18 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2002] Connection refused in /Users/bartolomeus/Documents/projects/clients/brix-performance/brix-panel/application/models/Execute.php:39
+[29-Jul-2026 17:24:42 Asia/Jakarta] [database_connect] SQLSTATE[HY000] [2002] Connection refused in /Users/bartolomeus/Documents/projects/clients/brix-performance/brix-panel/application/models/Execute.php:39

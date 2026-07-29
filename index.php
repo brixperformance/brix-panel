@@ -196,7 +196,10 @@ $routes = [
 		'/shop/pricing' => 'shop_pricing',
 		'/shop/referrals' => 'shop_referrals',
 		'/user-activity' => 'user_activity',
+		'/api/user-activity/timeline' => 'api_user_activity_timeline',
+		'/billing' => 'billing_dashboard',
 		'/billing/dashboard' => 'billing_dashboard',
+		'/billing/invoice' => 'billing_invoice_workspace',
 		'/billing/customers' => 'billing_customers',
 		'/billing/customers/sticker' => 'billing_customer_sticker',
 		'/billing/invoices' => 'billing_invoices',
@@ -205,6 +208,7 @@ $routes = [
 		'/billing/payments' => 'billing_payments',
 		'/billing/exports' => 'billing_exports',
 		'/billing/migration' => 'billing_migration',
+		'/billing/api' => 'billing_canonical_api',
 	],
 	'POST' => [
 		'/login' => 'login_action',
@@ -224,6 +228,7 @@ $routes = [
 		'/billing/payments' => 'billing_payments',
 		'/billing/exports' => 'billing_exports',
 		'/billing/migration' => 'billing_migration',
+		'/billing/api' => 'billing_canonical_api',
 	],
 ];
 
@@ -231,7 +236,7 @@ $action = $routes[$method][$uri] ?? null;
 $publicActions = ['home', 'login_form', 'login_action'];
 
 if ($action === 'home') {
-	header('Location: ' . (!empty($_SESSION['logged_in']) ? '/dashboard' : '/login'), true, 302);
+	header('Location: ' . (!empty($_SESSION['logged_in']) ? '/billing/dashboard' : '/login'), true, 302);
 	exit;
 }
 
@@ -313,8 +318,17 @@ switch ($action) {
 	case 'user_activity':
 		require BASE_PATH . '/pages/analytics/user-activity.php';
 		break;
+	case 'api_user_activity_timeline':
+		run_controller('/application/controllers/analytics/UserActivityTimelineController.php');
+		break;
 	case 'billing_dashboard':
 		require BASE_PATH . '/pages/billing/dashboard.php';
+		break;
+	case 'billing_invoice_workspace':
+		require BASE_PATH . '/pages/billing/invoice-workspace.php';
+		break;
+	case 'billing_canonical_api':
+		run_controller('/application/controllers/billing/CanonicalApiController.php');
 		break;
 	case 'billing_customers':
 		require BASE_PATH . '/pages/billing/customers.php';
