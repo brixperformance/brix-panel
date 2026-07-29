@@ -110,6 +110,12 @@
         requestController = controller;
         updatePeriodNote();
         showError('');
+        if (chart) {
+            chart.destroy();
+            chart = null;
+        }
+        chartEl.classList.add('d-none');
+        summariesEl.innerHTML = '';
         loadingEl.classList.remove('d-none');
         emptyEl.classList.add('d-none');
         const params = new URLSearchParams({ period: periodEl.value, metric: metricEl.value });
