@@ -102,6 +102,16 @@ function shop_ref_benefit_summary(array $referral): string
     return $parts ? implode(' + ', $parts) : 'No benefit';
 }
 
+function shop_ref_product_scope_summary(array $referral): string
+{
+    if (($referral['product_scope'] ?? 'all') !== 'selected') {
+        return 'All product types';
+    }
+
+    $names = trim((string) ($referral['product_type_names'] ?? ''));
+    return $names !== '' ? $names : 'No product type selected';
+}
+
 function shop_ref_pagination(int $current, int $total, array $extra = []): string
 {
     if ($total <= 1) {
@@ -129,6 +139,17 @@ try {
     $pdo     = null;
 }
 
+$productTypes = [];
+if ($pdo !== null) {
+    try {
+        $productTypes = $pdo->query(
+            'SELECT mpt_id AS id, mpt_code AS code, mpt_name AS name FROM ms_product_types ORDER BY mpt_name, mpt_id'
+        )->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    } catch (PDOException $e) {
+        $dbError = 'Gagal memuat product types: ' . $e->getMessage();
+    }
+}
+
 if ($pdo !== null && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $csrfToken = trim((string) ($_POST['csrf_token'] ?? ''));
     if (!csrf_verify($csrfToken)) {
@@ -150,6 +171,11 @@ if ($pdo !== null && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $isEnabled      = isset($_POST['is_enabled']) ? 1 : 0;
             $maxUsage       = max(0, (int) ($_POST['max_usage_total'] ?? 0));
             $usedCount      = max(0, (int) ($_POST['used_count'] ?? 0));
+            $productScope   = trim((string) ($_POST['product_scope'] ?? 'all'));
+            $productTypeIds = array_values(array_unique(array_filter(
+                array_map('intval', (array) ($_POST['product_type_ids'] ?? [])),
+                static fn (int $value): bool => $value > 0
+            )));
             $startsAt       = shop_ref_dt_db((string) ($_POST['starts_at'] ?? ''));
             $endsAt         = shop_ref_dt_db((string) ($_POST['ends_at'] ?? ''));
             $currentStartsAt = null;
@@ -167,6 +193,9 @@ if ($pdo !== null && $_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($code === '') {
                 throw new RuntimeException('Referral code is required.');
             }
+            if (!in_array($productScope, ['all', 'selected'], true)) {
+                throw new RuntimeException('Product eligibility tidak valid.');
+            }
             if ($id > 0) {
                 $currentStmt = $pdo->prepare('SELECT ref_starts_at FROM tr_referrals WHERE ref_id = :id');
                 $currentStmt->execute([':id' => $id]);
@@ -177,6 +206,24 @@ if ($pdo !== null && $_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             if ($itemEnabled && $itemPercent <= 0) {
                 throw new RuntimeException('Product discount percent must be greater than 0.');
+            }
+            if ($itemEnabled && $itemPercent > 100) {
+                throw new RuntimeException('Product discount percent tidak boleh lebih dari 100.');
+            }
+            if (!$itemEnabled) {
+                $productScope = 'all';
+                $productTypeIds = [];
+            }
+            if ($productScope === 'selected' && empty($productTypeIds)) {
+                throw new RuntimeException('Pilih minimal satu product type untuk product discount.');
+            }
+            if ($productScope === 'selected') {
+                $placeholders = implode(',', array_fill(0, count($productTypeIds), '?'));
+                $typeStmt = $pdo->prepare("SELECT COUNT(*) FROM ms_product_types WHERE mpt_id IN ($placeholders)");
+                $typeStmt->execute($productTypeIds);
+                if ((int) $typeStmt->fetchColumn() !== count($productTypeIds)) {
+                    throw new RuntimeException('Salah satu product type tidak ditemukan.');
+                }
             }
             if ($shipEnabled && $shipAmount <= 0) {
                 throw new RuntimeException('Shipping discount amount must be greater than 0.');
@@ -193,17 +240,19 @@ if ($pdo !== null && $_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($id > 0) {
                 $pdo->prepare(
                     'UPDATE tr_referrals SET ref_name = :name, ref_code = :code, ref_is_enabled = :enabled,
-                     ref_max_usage_total = :max_usage, ref_used_count = :used,
+                     ref_max_usage_total = :max_usage, ref_used_count = :used, ref_product_scope = :product_scope,
                      ref_starts_at = :starts_at, ref_ends_at = :ends_at WHERE ref_id = :id'
                 )->execute([':id' => $id, ':name' => $name, ':code' => $code,
                     ':enabled' => $isEnabled, ':max_usage' => $maxUsage, ':used' => $usedCount,
+                    ':product_scope' => $productScope,
                     ':starts_at' => $startsAt, ':ends_at' => $endsAt]);
             } else {
                 $pdo->prepare(
-                    'INSERT INTO tr_referrals (ref_name, ref_code, ref_is_enabled, ref_max_usage_total, ref_used_count, ref_starts_at, ref_ends_at)
-                     VALUES (:name, :code, :enabled, :max_usage, :used, :starts_at, :ends_at)'
+                    'INSERT INTO tr_referrals (ref_name, ref_code, ref_is_enabled, ref_max_usage_total, ref_used_count, ref_product_scope, ref_starts_at, ref_ends_at)
+                     VALUES (:name, :code, :enabled, :max_usage, :used, :product_scope, :starts_at, :ends_at)'
                 )->execute([':name' => $name, ':code' => $code,
                     ':enabled' => $isEnabled, ':max_usage' => $maxUsage, ':used' => $usedCount,
+                    ':product_scope' => $productScope,
                     ':starts_at' => $startsAt, ':ends_at' => $endsAt]);
                 $id = (int) $pdo->lastInsertId();
             }
@@ -227,6 +276,17 @@ if ($pdo !== null && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':ship_type' => $shipEnabled ? 'fixed' : 'none',
                 ':ship_val'  => $shipAmount,
             ]);
+
+            $pdo->prepare('DELETE FROM tr_referral_product_types WHERE rfpt_ref_id = :ref_id')
+                ->execute([':ref_id' => $id]);
+            if ($productScope === 'selected') {
+                $scopeStmt = $pdo->prepare(
+                    'INSERT INTO tr_referral_product_types (rfpt_ref_id, rfpt_mpt_id) VALUES (:ref_id, :type_id)'
+                );
+                foreach ($productTypeIds as $productTypeId) {
+                    $scopeStmt->execute([':ref_id' => $id, ':type_id' => $productTypeId]);
+                }
+            }
 
             $pdo->commit();
             shop_ref_redirect('Referral saved.', '', $redirectExtra);
@@ -318,17 +378,28 @@ if ($pdo !== null) {
         $listStmt = $pdo->prepare("
             SELECT r.ref_id AS id, r.ref_name AS name, r.ref_code AS code,
                    r.ref_is_enabled AS is_enabled, r.ref_max_usage_total AS max_usage_total,
-                   r.ref_used_count AS used_count, r.ref_created_at AS created_at,
+                   r.ref_used_count AS used_count, r.ref_product_scope AS product_scope,
+                   r.ref_created_at AS created_at,
                    r.ref_starts_at AS starts_at, r.ref_ends_at AS ends_at,
                    COALESCE(b.rfb_item_discount_type, 'none') AS item_discount_type,
                    COALESCE(b.rfb_item_discount_value, 0) AS item_discount_value,
                    b.rfb_item_discount_max_amount AS item_discount_max_amount,
                    COALESCE(b.rfb_shipping_discount_type, 'none') AS shipping_discount_type,
                    COALESCE(b.rfb_shipping_discount_value, 0) AS shipping_discount_value,
+                   COALESCE(scope.product_type_ids, '') AS product_type_ids,
+                   COALESCE(scope.product_type_names, '') AS product_type_names,
                    COALESCE(logs.total_logs, 0) AS total_logs,
                    COALESCE(logs.used_logs, 0) AS used_logs
             FROM tr_referrals r
             LEFT JOIN tr_referral_benefits b ON b.rfb_ref_id = r.ref_id
+            LEFT JOIN (
+                SELECT rfpt.rfpt_ref_id AS referral_id,
+                       GROUP_CONCAT(pt.mpt_id ORDER BY pt.mpt_name SEPARATOR ',') AS product_type_ids,
+                       GROUP_CONCAT(pt.mpt_name ORDER BY pt.mpt_name SEPARATOR ', ') AS product_type_names
+                FROM tr_referral_product_types rfpt
+                INNER JOIN ms_product_types pt ON pt.mpt_id = rfpt.rfpt_mpt_id
+                GROUP BY rfpt.rfpt_ref_id
+            ) scope ON scope.referral_id = r.ref_id
             LEFT JOIN (
                 SELECT rfu_ref_id AS referral_id, COUNT(*) AS total_logs,
                        SUM(CASE WHEN rfu_status = 'used' THEN 1 ELSE 0 END) AS used_logs
@@ -377,6 +448,7 @@ $emptyReferral = [
     'starts_at' => shop_ref_auto_dt_input(10), 'ends_at' => shop_ref_auto_dt_input(20),
     'item_discount_type' => 'none', 'item_discount_value' => '0.00',
     'item_discount_max_amount' => '', 'shipping_discount_type' => 'none', 'shipping_discount_value' => '0',
+    'product_scope' => 'all', 'product_type_ids' => '', 'product_type_names' => '',
 ];
 
 $statusUsageBadge = static function (string $status): string {
@@ -542,7 +614,10 @@ $statusUsageBadge = static function (string $status): string {
                                                     <div class="fw-medium"><?= shop_ref_esc($ref['name']) ?></div>
                                                     <div class="text-secondary small"><code><?= shop_ref_esc($ref['code']) ?></code></div>
                                                 </td>
-                                                <td class="text-secondary small"><?= shop_ref_esc(shop_ref_benefit_summary($ref)) ?></td>
+                                                <td class="text-secondary small">
+                                                    <div><?= shop_ref_esc(shop_ref_benefit_summary($ref)) ?></div>
+                                                    <div class="mt-1">Products: <?= shop_ref_esc(shop_ref_product_scope_summary($ref)) ?></div>
+                                                </td>
                                                 <td>
                                                     <div class="text-secondary small">Max: <?= (int) $ref['max_usage_total'] ?></div>
                                                     <div class="text-secondary small">Used: <?= (int) $ref['used_count'] ?></div>
@@ -583,11 +658,13 @@ $statusUsageBadge = static function (string $status): string {
     </div>
 
     <?php
-    function shop_ref_form(array $ref, string $submitLabel, int $pageNum, string $filterQuery, string $filterStatus): string {
+    function shop_ref_form(array $ref, array $productTypes, string $submitLabel, int $pageNum, string $filterQuery, string $filterStatus): string {
         $isCreate = (int) ($ref['id'] ?? 0) <= 0;
         $minStart = shop_ref_dt_input(date('Y-m-d H:i:s', shop_ref_min_start_ts()));
         $startValue = shop_ref_dt_input($ref['starts_at'] ?? '');
         $endMin = $startValue !== '' ? $startValue : ($isCreate ? $minStart : '');
+        $productScope = ($ref['product_scope'] ?? 'all') === 'selected' ? 'selected' : 'all';
+        $selectedProductTypeIds = array_map('intval', array_filter(explode(',', (string) ($ref['product_type_ids'] ?? ''))));
         ob_start();
         ?>
         <form method="post" action="/shop/referrals" <?= $isCreate ? 'data-referral-create-form="1"' : '' ?>>
@@ -652,6 +729,30 @@ $statusUsageBadge = static function (string $status): string {
                                 <input class="form-control" type="number" min="0" name="item_discount_max_amount" value="<?= shop_ref_esc((string) ($ref['item_discount_max_amount'] ?? '')) ?>">
                             </div>
                         </div>
+                        <div class="mt-3" data-product-scope-section>
+                            <label class="form-label">Product Eligibility</label>
+                            <label class="form-check mb-2">
+                                <input class="form-check-input" type="radio" name="product_scope" value="all" <?= $productScope === 'all' ? 'checked' : '' ?>>
+                                <span class="form-check-label">All product types</span>
+                            </label>
+                            <label class="form-check mb-2">
+                                <input class="form-check-input" type="radio" name="product_scope" value="selected" <?= $productScope === 'selected' ? 'checked' : '' ?>>
+                                <span class="form-check-label">Selected product types</span>
+                            </label>
+                            <div class="ms-4" data-product-type-options>
+                                <?php foreach ($productTypes as $productType): ?>
+                                    <?php $productTypeId = (int) ($productType['id'] ?? 0); ?>
+                                    <label class="form-check mb-1">
+                                        <input class="form-check-input" type="checkbox" name="product_type_ids[]" value="<?= $productTypeId ?>" <?= in_array($productTypeId, $selectedProductTypeIds, true) ? 'checked' : '' ?>>
+                                        <span class="form-check-label"><?= shop_ref_esc($productType['name'] ?? '') ?></span>
+                                    </label>
+                                <?php endforeach; ?>
+                                <?php if (empty($productTypes)): ?>
+                                    <div class="text-danger small">Product type belum tersedia.</div>
+                                <?php endif; ?>
+                            </div>
+                            <div class="form-hint">Product discount dihitung dari harga final setelah pricing rule, hanya untuk type yang dipilih.</div>
+                        </div>
                     </div>
                 </div>
 
@@ -688,7 +789,7 @@ $statusUsageBadge = static function (string $status): string {
                     <h5 class="modal-title">Create Referral</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
-                <?= shop_ref_form($emptyReferral, 'Save Referral', $pageNum, $filterQuery, $filterStatus) ?>
+                <?= shop_ref_form($emptyReferral, $productTypes, 'Save Referral', $pageNum, $filterQuery, $filterStatus) ?>
             </div>
         </div>
     </div>
@@ -772,6 +873,10 @@ $statusUsageBadge = static function (string $status): string {
                             <div class="subheader small">Benefits</div>
                             <div><?= shop_ref_esc(shop_ref_benefit_summary($ref)) ?></div>
                         </div>
+                        <div class="mb-3">
+                            <div class="subheader small">Product Eligibility</div>
+                            <div><?= shop_ref_esc(shop_ref_product_scope_summary($ref)) ?></div>
+                        </div>
                         <div class="row g-2 mb-3">
                             <div class="col-sm-6">
                                 <div class="subheader small">Starts At</div>
@@ -823,7 +928,7 @@ $statusUsageBadge = static function (string $status): string {
                         <h5 class="modal-title">Edit Referral — <code><?= shop_ref_esc($ref['code']) ?></code></h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
-                    <?= shop_ref_form($ref, 'Update Referral', $pageNum, $filterQuery, $filterStatus) ?>
+                    <?= shop_ref_form($ref, $productTypes, 'Update Referral', $pageNum, $filterQuery, $filterStatus) ?>
                 </div>
             </div>
         </div>
@@ -893,12 +998,35 @@ $statusUsageBadge = static function (string $status): string {
             }
         }
 
+        function syncProductScope(form) {
+            var benefitToggle = form.querySelector('input[name="item_benefit_enabled"]');
+            var selectedScope = form.querySelector('input[name="product_scope"][value="selected"]');
+            var options = form.querySelector('[data-product-type-options]');
+            if (!benefitToggle || !selectedScope || !options) {
+                return;
+            }
+
+            var productBenefitEnabled = benefitToggle.checked;
+            var selectedTypesEnabled = productBenefitEnabled && selectedScope.checked;
+            form.querySelectorAll('input[name="product_scope"]').forEach(function (radio) {
+                radio.disabled = !productBenefitEnabled;
+            });
+            options.querySelectorAll('input[name="product_type_ids[]"]').forEach(function (checkbox) {
+                checkbox.disabled = !selectedTypesEnabled;
+            });
+            options.classList.toggle('opacity-50', !selectedTypesEnabled);
+        }
+
         document.querySelectorAll('form[action="/shop/referrals"]').forEach(function (form) {
             var startsAt = form.querySelector('input[name="starts_at"]');
             if (startsAt) {
                 startsAt.addEventListener('input', function () { syncEndMin(form); });
                 syncEndMin(form);
             }
+            form.querySelectorAll('input[name="item_benefit_enabled"], input[name="product_scope"]').forEach(function (input) {
+                input.addEventListener('change', function () { syncProductScope(form); });
+            });
+            syncProductScope(form);
         });
 
         var createModal = document.getElementById('modal-ref-create');
