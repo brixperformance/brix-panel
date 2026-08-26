@@ -39,6 +39,7 @@ function page_event_detail_sort_menu(string $field, string $firstLabel, string $
 }
 
 $pageEventGroup = basename(parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '');
+$showsDescription = in_array($pageEventGroup, ['competition-series', 'street-series', 'brake-pad'], true);
 $timezone = new DateTimeZone('Asia/Jakarta');
 $today = new DateTimeImmutable('today', $timezone);
 $preset = trim((string) ($_GET['period'] ?? '7d'));
@@ -59,10 +60,13 @@ if ($preset === 'today') {
 $requestedPage = max(1, (int) ($_GET['page'] ?? 1));
 $sortBy = trim((string) ($_GET['sort_by'] ?? 'page'));
 $sortDirection = trim((string) ($_GET['sort_dir'] ?? ($sortBy === 'page' ? 'asc' : 'desc')));
+$searchValue = $_GET['search'] ?? '';
+$search = is_scalar($searchValue) ? trim((string) $searchValue) : '';
+$search = function_exists('mb_substr') ? mb_substr($search, 0, 120) : substr($search, 0, 120);
 $detail = ['label' => 'Page detail', 'pages' => [], 'page' => 1, 'per_page' => 10, 'total_rows' => 0, 'total_pages' => 1, 'offset' => 0, 'sort_by' => 'page', 'sort_direction' => 'asc'];
 $dbError = '';
 try {
-    $detail = user_activity_page_group_detail($pageEventGroup, $startDate, $endDate, $requestedPage, 10, $sortBy, $sortDirection);
+    $detail = user_activity_page_group_detail($pageEventGroup, $startDate, $endDate, $requestedPage, 10, $sortBy, $sortDirection, $showsDescription ? $search : '');
     $sortBy = (string) $detail['sort_by'];
     $sortDirection = (string) $detail['sort_direction'];
 } catch (InvalidArgumentException $exception) {
@@ -75,6 +79,9 @@ try {
 $overviewQuery = http_build_query(['period' => $preset, 'start' => $startDate, 'end' => $endDate]);
 $paginationLinks = build_pagination_links((int) $detail['page'], (int) $detail['total_pages']);
 $baseQuery = ['period' => $preset, 'start' => $startDate, 'end' => $endDate];
+if ($showsDescription && $search !== '') {
+    $baseQuery['search'] = $search;
+}
 $detailUrl = static function (int $page) use ($baseQuery, $sortBy, $sortDirection): string {
     return '?' . http_build_query(array_merge($baseQuery, ['sort_by' => $sortBy, 'sort_dir' => $sortDirection, 'page' => $page]));
 };
@@ -120,6 +127,12 @@ $detailUrl = static function (int $page) use ($baseQuery, $sortBy, $sortDirectio
                         <form method="get" class="row g-2 align-items-end">
                             <input type="hidden" name="sort_by" value="<?= page_event_detail_esc($sortBy) ?>">
                             <input type="hidden" name="sort_dir" value="<?= page_event_detail_esc($sortDirection) ?>">
+                            <?php if ($showsDescription): ?>
+                                <div class="col-sm-6 col-md-4 col-lg-3">
+                                    <label class="form-label" for="detail-search">Description</label>
+                                    <input class="form-control" type="search" name="search" id="detail-search" maxlength="120" value="<?= page_event_detail_esc($search) ?>" placeholder="Search product name">
+                                </div>
+                            <?php endif; ?>
                             <div class="col-sm-6 col-md-3 col-lg-2">
                                 <label class="form-label">Period</label>
                                 <select class="form-select" name="period" id="detail-period">
@@ -144,6 +157,7 @@ $detailUrl = static function (int $page) use ($baseQuery, $sortBy, $sortDirectio
                         <table class="table table-vcenter card-table">
                             <thead><tr>
                                 <th><span class="d-inline-flex align-items-center gap-1">Page <?= page_event_detail_sort_menu('page', 'Ascending', 'asc', 'Descending', 'desc', $baseQuery, $sortBy, $sortDirection) ?></span></th>
+                                <?php if ($showsDescription): ?><th>Description</th><?php endif; ?>
                                 <th class="text-end"><span class="d-inline-flex align-items-center gap-1"><?= page_event_detail_info('Visitors', 'Jumlah user atau session unik yang membuka URL ini.') ?> <?= page_event_detail_sort_menu('visitors', 'Highest to lowest', 'desc', 'Lowest to highest', 'asc', $baseQuery, $sortBy, $sortDirection) ?></span></th>
                                 <th class="text-end"><span class="d-inline-flex align-items-center gap-1"><?= page_event_detail_info('Views', 'Total URL dibuka, termasuk kunjungan berulang dari visitor yang sama.') ?> <?= page_event_detail_sort_menu('views', 'Highest to lowest', 'desc', 'Lowest to highest', 'asc', $baseQuery, $sortBy, $sortDirection) ?></span></th>
                                 <th class="text-end"><span class="d-inline-flex align-items-center gap-1"><?= page_event_detail_info('Clicks', 'Total klik pada link, tombol, dan kontrol yang dilacak di URL ini.') ?> <?= page_event_detail_sort_menu('clicks', 'Highest to lowest', 'desc', 'Lowest to highest', 'asc', $baseQuery, $sortBy, $sortDirection) ?></span></th>
@@ -162,6 +176,7 @@ $detailUrl = static function (int $page) use ($baseQuery, $sortBy, $sortDirectio
                                 ?>
                                 <tr>
                                     <td><code><?= page_event_detail_esc($page['page_path']) ?></code></td>
+                                    <?php if ($showsDescription): ?><td><?= page_event_detail_esc($page['description'] ?? '') ?></td><?php endif; ?>
                                     <td class="text-end"><?= number_format((int) $page['unique_visitors']) ?></td>
                                     <td class="text-end"><?= number_format((int) $page['page_views']) ?></td>
                                     <td class="text-end"><?= number_format((int) $page['clicks']) ?></td>
@@ -174,7 +189,7 @@ $detailUrl = static function (int $page) use ($baseQuery, $sortBy, $sortDirectio
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
-                            <?php if (!$detail['pages']): ?><tr><td colspan="7" class="text-secondary">No page activity recorded in this period.</td></tr><?php endif; ?>
+                            <?php if (!$detail['pages']): ?><tr><td colspan="<?= $showsDescription ? 8 : 7 ?>" class="text-secondary">No page activity recorded in this period.</td></tr><?php endif; ?>
                             </tbody>
                         </table>
                     </div>

@@ -93,7 +93,7 @@ $statusBadgeClass = static function (string $status): string {
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
     <meta http-equiv="X-UA-Compatible" content="ie=edge"/>
-    <title>Shop Dashboard - BRIX</title>
+    <title>Dashboard - BRIX</title>
     <link rel="icon" href="/favicon.ico" type="image/x-icon"/>
     <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon"/>
     <link href="/assets/dist/css/tabler.css" rel="stylesheet"/>
@@ -118,17 +118,7 @@ $statusBadgeClass = static function (string $status): string {
                     <div class="row g-2 align-items-center">
                         <div class="col">
                             <div class="page-pretitle">BRIX Shop</div>
-                            <h1 class="page-title">Shop Dashboard</h1>
-                        </div>
-                        <div class="col-auto ms-auto">
-                            <div class="d-flex gap-2">
-                                <a href="/shop/orders" class="btn btn-outline-primary btn-sm">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v14l-3 -2l-2 2l-2 -2l-2 2l-2 -2l-3 2z" /><path d="M9 7l6 0" /><path d="M9 11l6 0" /></svg>
-                                    Orders
-                                </a>
-                                <a href="/shop/pricing" class="btn btn-outline-secondary btn-sm">Pricing</a>
-                                <a href="/shop/referrals" class="btn btn-outline-secondary btn-sm">Referrals</a>
-                            </div>
+                            <h1 class="page-title">Dashboard</h1>
                         </div>
                     </div>
                 </div>
@@ -191,10 +181,10 @@ $statusBadgeClass = static function (string $status): string {
                     </div>
 
                     <div class="row row-cards">
-                        <div class="col-lg-8">
-                            <div class="card">
+                        <div class="col-12">
+                            <div class="card shop-table-card">
                                 <div class="card-header">
-                                    <h3 class="card-title">Recent Orders</h3>
+                                    <div><h3 class="card-title mb-1">Recent Orders</h3><div class="text-secondary small">Latest BRIX Shop transactions.</div></div>
                                     <div class="card-options">
                                         <a href="/shop/orders" class="btn btn-sm btn-outline-secondary">View All</a>
                                     </div>
@@ -237,45 +227,6 @@ $statusBadgeClass = static function (string $status): string {
                             </div>
                         </div>
 
-                        <div class="col-lg-4">
-                            <div class="card">
-                                <div class="card-header">
-                                    <h3 class="card-title">Quick Access</h3>
-                                </div>
-                                <div class="list-group list-group-flush">
-                                    <a href="/shop/orders" class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3">
-                                        <span class="avatar avatar-sm bg-primary-lt text-primary">
-                                            <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v14l-3 -2l-2 2l-2 -2l-2 2l-2 -2l-3 2z" /><path d="M9 7l6 0" /><path d="M9 11l6 0" /></svg>
-                                        </span>
-                                        <div class="flex-fill">
-                                            <div class="fw-medium">Orders</div>
-                                            <div class="text-secondary small">Pantau transaksi dan invoice.</div>
-                                        </div>
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="icon text-secondary" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6l-6 6" /></svg>
-                                    </a>
-                                    <a href="/shop/pricing" class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3">
-                                        <span class="avatar avatar-sm bg-warning-lt text-warning">
-                                            <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7h-.01" /><path d="M4 4l16 16" /><path d="M10.5 10.5a3.5 3.5 0 0 1 4.5 -4.5" /><path d="M10 3h4" /><path d="M21 10v4" /><path d="M3 10v4" /><path d="M10 21h4" /></svg>
-                                        </span>
-                                        <div class="flex-fill">
-                                            <div class="fw-medium">Pricing</div>
-                                            <div class="text-secondary small">Atur promo dan harga coret.</div>
-                                        </div>
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="icon text-secondary" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6l-6 6" /></svg>
-                                    </a>
-                                    <a href="/shop/referrals" class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3">
-                                        <span class="avatar avatar-sm bg-success-lt text-success">
-                                            <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0" /><path d="M6 21v-2a4 4 0 0 1 4 -4h2" /><path d="M19 16l-2 3h4l-2 3" /></svg>
-                                        </span>
-                                        <div class="flex-fill">
-                                            <div class="fw-medium">Referrals</div>
-                                            <div class="text-secondary small">Kelola kode referral dan benefit.</div>
-                                        </div>
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="icon text-secondary" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6l-6 6" /></svg>
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
                     </div>
 
                 </div>

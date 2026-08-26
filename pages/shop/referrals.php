@@ -320,7 +320,7 @@ $modal        = trim((string) ($_GET['modal'] ?? ''));
 $modalRefId   = max(0, (int) ($_GET['referral_id'] ?? 0));
 $filterQuery  = trim((string) ($_GET['q'] ?? ''));
 $filterStatus = trim((string) ($_GET['status'] ?? ''));
-$perPage      = 25;
+$perPage      = 10;
 $pageNum      = max(1, (int) ($_GET['p'] ?? 1));
 
 $referrals      = [];
@@ -544,8 +544,12 @@ $statusUsageBadge = static function (string $status): string {
                         </div>
                     </div>
 
-                    <div class="card mb-3">
-                        <div class="card-body">
+                    <div class="card shop-table-card" id="referral-list">
+                        <div class="card-header">
+                            <div><h3 class="card-title mb-1">Referral List</h3><div class="text-secondary small">Manage referral benefits, availability, and usage.</div></div>
+                            <div class="card-actions d-flex gap-2"><button class="btn btn-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#modal-ref-create">+ Create Referral</button><?php if (!empty($usageLogs)): ?><button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#modal-ref-logs">View Logs</button><?php endif; ?></div>
+                        </div>
+                        <div class="card-body border-bottom py-3 shop-table-filters">
                             <form class="row g-2 align-items-end" method="get" action="/shop/referrals">
                                 <div class="col-sm">
                                     <label class="form-label">Search</label>
@@ -571,22 +575,6 @@ $statusUsageBadge = static function (string $status): string {
                                     <?php endif; ?>
                                 </div>
                             </form>
-                        </div>
-                    </div>
-
-                    <div class="card" id="referral-list">
-                        <div class="card-header d-flex align-items-center justify-content-between">
-                            <h3 class="card-title m-0">Referral List</h3>
-                            <div class="d-flex gap-2">
-                                <button class="btn btn-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#modal-ref-create">
-                                    + Create Referral
-                                </button>
-                                <?php if (!empty($usageLogs)): ?>
-                                    <button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#modal-ref-logs">
-                                        View Logs
-                                    </button>
-                                <?php endif; ?>
-                            </div>
                         </div>
                         <div class="table-responsive">
                             <table class="table table-vcenter card-table">
@@ -629,9 +617,9 @@ $statusUsageBadge = static function (string $status): string {
                                                 </td>
                                                 <td>
                                                     <div class="d-flex gap-1">
-                                                        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#modal-rview-<?= $refId ?>">View</button>
-                                                        <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#modal-redit-<?= $refId ?>">Edit</button>
-                                                        <button class="btn btn-sm btn-outline-danger" type="button" data-bs-toggle="modal" data-bs-target="#modal-rdel-<?= $refId ?>">Del</button>
+                                                        <button class="btn btn-sm btn-icon btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#modal-rview-<?= $refId ?>" title="View referral detail" aria-label="View referral detail"><svg xmlns="http://www.w3.org/2000/svg" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3 -7 10 -7s10 7 10 7s-3 7 -10 7s-10 -7 -10 -7"/><path d="M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/></svg></button>
+                                                        <button class="btn btn-sm btn-icon btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#modal-redit-<?= $refId ?>" title="Edit referral" aria-label="Edit referral"><svg xmlns="http://www.w3.org/2000/svg" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 7h-.01"/><path d="M3 21l3.75 -1l11.5 -11.5a2.121 2.121 0 0 0 -3 -3l-11.5 11.5l-1 3.75"/><path d="M13 6l3 3"/></svg></button>
+                                                        <button class="btn btn-sm btn-icon btn-outline-danger" type="button" data-bs-toggle="modal" data-bs-target="#modal-rdel-<?= $refId ?>" title="Delete referral" aria-label="Delete referral"><svg xmlns="http://www.w3.org/2000/svg" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M5 7l1 14h12l1 -14"/><path d="M9 7v-3h6v3"/></svg></button>
                                                     </div>
                                                 </td>
                                             </tr>
@@ -640,8 +628,7 @@ $statusUsageBadge = static function (string $status): string {
                                 </tbody>
                             </table>
                         </div>
-                        <?php if ($totalPages > 1): ?>
-                            <div class="card-footer d-flex align-items-center justify-content-between">
+                            <div class="card-footer shop-table-footer">
                                 <p class="m-0 text-secondary">
                                     Showing <?= $totalReferrals > 0 ? (($pageNum - 1) * $perPage + 1) : 0 ?>
                                     &ndash; <?= min($pageNum * $perPage, $totalReferrals) ?>
@@ -649,7 +636,6 @@ $statusUsageBadge = static function (string $status): string {
                                 </p>
                                 <?= shop_ref_pagination($pageNum, $totalPages, $paginationExtra) ?>
                             </div>
-                        <?php endif; ?>
                     </div>
 
                 </div>

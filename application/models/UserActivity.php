@@ -525,7 +525,7 @@ function user_activity_page_event_breakdown(string $startDate, string $endDate):
     return $result;
 }
 
-function user_activity_page_group_detail(string $group, string $startDate, string $endDate, int $page = 1, int $perPage = 10, string $sortBy = 'page', string $sortDirection = 'asc'): array
+function user_activity_page_group_detail(string $group, string $startDate, string $endDate, int $page = 1, int $perPage = 10, string $sortBy = 'page', string $sortDirection = 'asc', string $search = ''): array
 {
     $definitions = [
         'home' => ['label' => 'Home', 'paths' => ['/', '/home'], 'product_prefix' => null],
@@ -567,15 +567,7 @@ function user_activity_page_group_detail(string $group, string $startDate, strin
     ];
     $whereSql = "lua_created_at >= ? AND lua_created_at < ? AND (" . implode(' OR ', $conditions) . ")";
     $queryParams = [...$dateParams, ...$pathParams];
-    $totalRows = user_activity_count("
-        SELECT COUNT(DISTINCT {$normalizedPath})
-        FROM log_user_activity
-        WHERE {$whereSql}
-    ", $queryParams);
     $perPage = max(1, min(100, $perPage));
-    $totalPages = max(1, (int) ceil($totalRows / $perPage));
-    $page = min(max(1, $page), $totalPages);
-    $offset = ($page - 1) * $perPage;
     $sortColumns = [
         'visitors' => 'unique_visitors',
         'views' => 'page_views',
@@ -587,6 +579,111 @@ function user_activity_page_group_detail(string $group, string $startDate, strin
         $sortBy = 'page';
     }
     $sortDirection = strtolower($sortDirection) === 'desc' ? 'desc' : 'asc';
+
+    $catalogGroups = [
+        'competition-series' => ['type_code' => 'disc_competition', 'description' => 'Competition Series product listing.'],
+        'street-series' => ['type_code' => 'disc_street', 'description' => 'Street Series product listing.'],
+        'brake-pad' => ['type_code' => 'brake_pad', 'description' => 'Brake Pad product listing.'],
+    ];
+    if (isset($catalogGroups[$group])) {
+        $catalogGroup = $catalogGroups[$group];
+        $listingPath = (string) $definition['paths'][0];
+        $productPrefix = (string) $definition['product_prefix'];
+        $typeCode = (string) $catalogGroup['type_code'];
+        $listingDescription = (string) $catalogGroup['description'];
+        $search = trim($search);
+        $searchPattern = '%' . strtr($search, ['=' => '==', '%' => '=%', '_' => '=_']) . '%';
+        $includeListing = $search === '' ? 1 : 0;
+        $totalRows = user_activity_count("
+            SELECT ? + COUNT(*)
+            FROM ms_products p
+            INNER JOIN ms_product_types pt ON pt.mpt_id = p.mpr_mpt_id
+            WHERE p.mpr_is_active = 'Y'
+              AND pt.mpt_code = ?
+              AND (? = '' OR p.mpr_title LIKE ? ESCAPE '=')
+        ", [$includeListing, $typeCode, $search, $searchPattern]);
+        $totalPages = max(1, (int) ceil($totalRows / $perPage));
+        $page = min(max(1, $page), $totalPages);
+        $offset = ($page - 1) * $perPage;
+
+        if ($sortBy === 'page') {
+            $direction = strtoupper($sortDirection);
+            $orderBy = "catalog_page.sort_order {$direction}, catalog_page.product_id {$direction}";
+        } else {
+            $orderBy = $sortColumns[$sortBy] . ' ' . strtoupper($sortDirection) . ', catalog_page.sort_order ASC, catalog_page.product_id ASC';
+        }
+
+        $rows = user_activity_rows("
+            SELECT
+                catalog_page.page_path,
+                catalog_page.description,
+                COALESCE(activity.unique_visitors, 0) AS unique_visitors,
+                COALESCE(activity.page_views, 0) AS page_views,
+                COALESCE(activity.clicks, 0) AS clicks,
+                COALESCE(activity.total_events, 0) AS total_events,
+                activity.last_activity
+            FROM (
+                SELECT ? AS page_path, ? AS description, 0 AS sort_order, 0 AS product_id
+                WHERE ? = 1
+                UNION ALL
+                SELECT CONCAT(?, p.mpr_id), p.mpr_title, 1, p.mpr_id
+                FROM ms_products p
+                INNER JOIN ms_product_types pt ON pt.mpt_id = p.mpr_mpt_id
+                WHERE p.mpr_is_active = 'Y'
+                  AND pt.mpt_code = ?
+                  AND (? = '' OR p.mpr_title LIKE ? ESCAPE '=')
+            ) catalog_page
+            LEFT JOIN (
+                SELECT
+                    {$normalizedPath} AS page_path,
+                    COUNT(DISTINCT CASE WHEN lua_event_type = 'page_view' THEN COALESCE(lua_user_id, lua_session_id) END) AS unique_visitors,
+                    SUM(lua_event_type = 'page_view') AS page_views,
+                    SUM(lua_event_type = 'click') AS clicks,
+                    COUNT(*) AS total_events,
+                    MAX(lua_created_at) AS last_activity
+                FROM log_user_activity
+                WHERE lua_created_at >= ? AND lua_created_at < ?
+                  AND ({$normalizedPath} = ? OR {$normalizedPath} REGEXP ?)
+                GROUP BY page_path
+            ) activity ON activity.page_path = catalog_page.page_path
+            ORDER BY {$orderBy}
+            LIMIT {$perPage} OFFSET {$offset}
+        ", [
+            $listingPath,
+            $listingDescription,
+            $includeListing,
+            $productPrefix,
+            $typeCode,
+            $search,
+            $searchPattern,
+            ...$dateParams,
+            $listingPath,
+            '^' . $productPrefix . '[0-9]+$',
+        ]);
+
+        return [
+            'key' => $group,
+            'label' => $definition['label'],
+            'pages' => $rows,
+            'page' => $page,
+            'per_page' => $perPage,
+            'total_rows' => $totalRows,
+            'total_pages' => $totalPages,
+            'offset' => $offset,
+            'sort_by' => $sortBy,
+            'sort_direction' => $sortDirection,
+        ];
+    }
+
+    $totalRows = user_activity_count("
+        SELECT COUNT(DISTINCT {$normalizedPath})
+        FROM log_user_activity
+        WHERE {$whereSql}
+    ", $queryParams);
+    $totalPages = max(1, (int) ceil($totalRows / $perPage));
+    $page = min(max(1, $page), $totalPages);
+    $offset = ($page - 1) * $perPage;
+
     if ($sortBy === 'page') {
         $pageDirection = strtoupper($sortDirection);
         $orderBy = "CASE WHEN page_path IN (" . implode(', ', array_fill(0, count($definition['paths']), '?')) . ") THEN 0 ELSE 1 END {$pageDirection}, CAST(SUBSTRING_INDEX(page_path, '/', -1) AS UNSIGNED) {$pageDirection}, page_path {$pageDirection}";

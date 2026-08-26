@@ -65,7 +65,7 @@ $menuGroups = [
 		'icon' => 'shop',
 		'open' => $isShopOpen,
 		'items' => [
-			['href' => '/shop/dashboard', 'label' => 'Shop Dashboard'],
+			['href' => '/shop/dashboard', 'label' => 'Dashboard'],
 			['href' => '/shop/orders', 'label' => 'Orders'],
 			['href' => '/shop/customers', 'label' => 'Customers'],
 			['href' => '/shop/pricing', 'label' => 'Product Pricing'],
@@ -186,4 +186,5 @@ function sidebar_icon(string $name): string
 	</div>
 </aside>
 <link rel="stylesheet" href="/assets/css/analytics-combobox.css?v=<?= (int) @filemtime(dirname(__DIR__) . '/assets/css/analytics-combobox.css') ?>">
+<link rel="stylesheet" href="/assets/css/shop-tables.css?v=<?= (int) @filemtime(dirname(__DIR__) . '/assets/css/shop-tables.css') ?>">
 <script src="/assets/js/analytics/combobox.js?v=<?= (int) @filemtime(dirname(__DIR__) . '/assets/js/analytics/combobox.js') ?>" defer></script>

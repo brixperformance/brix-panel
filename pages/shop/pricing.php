@@ -228,7 +228,7 @@ $saleState    = trim((string) ($_GET['sale_state'] ?? 'all'));
 $modal        = trim((string) ($_GET['modal'] ?? ''));
 $modalProdId  = max(0, (int) ($_GET['product_id'] ?? 0));
 $modalRuleId  = max(0, (int) ($_GET['rule_id'] ?? 0));
-$perPage      = 25;
+$perPage      = 10;
 $pageNum      = max(1, (int) ($_GET['p'] ?? 1));
 
 $products          = [];
@@ -540,8 +540,12 @@ function shop_pricing_rule_form(
                         </div>
                     </div>
 
-                    <div class="card mb-3">
-                        <div class="card-body">
+                    <div class="card shop-table-card" id="pricing-list">
+                        <div class="card-header">
+                            <div><h3 class="card-title mb-1">Pricing List</h3><div class="text-secondary small">Manage base prices and promotional pricing rules.</div></div>
+                            <?php if (!empty($productOptions)): ?><div class="card-actions"><button class="btn btn-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#modal-pricing-create">+ Create Rule</button></div><?php endif; ?>
+                        </div>
+                        <div class="card-body border-bottom py-3 shop-table-filters">
                             <form class="row g-2 align-items-end" method="get" action="/shop/pricing">
                                 <div class="col-sm">
                                     <label class="form-label">Search</label>
@@ -565,17 +569,6 @@ function shop_pricing_rule_form(
                                     <?php endif; ?>
                                 </div>
                             </form>
-                        </div>
-                    </div>
-
-                    <div class="card" id="pricing-list">
-                        <div class="card-header d-flex align-items-center justify-content-between">
-                            <h3 class="card-title m-0">Pricing List</h3>
-                            <?php if (!empty($productOptions)): ?>
-                                <button class="btn btn-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#modal-pricing-create">
-                                    + Create Rule
-                                </button>
-                            <?php endif; ?>
                         </div>
                         <div class="table-responsive">
                             <table class="table table-vcenter card-table">
@@ -633,9 +626,9 @@ function shop_pricing_rule_form(
                                                 </td>
                                                 <td>
                                                     <div class="d-flex gap-1">
-                                                        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#modal-pview-<?= $pid ?>">View</button>
-                                                        <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#modal-pedit-<?= $pid ?>">Edit</button>
-                                                        <button class="btn btn-sm btn-outline-danger" type="button" data-bs-toggle="modal" data-bs-target="#modal-pdel-<?= $pid ?>">Del</button>
+                                                        <button class="btn btn-sm btn-icon btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#modal-pview-<?= $pid ?>" title="View pricing detail" aria-label="View pricing detail"><svg xmlns="http://www.w3.org/2000/svg" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3 -7 10 -7s10 7 10 7s-3 7 -10 7s-10 -7 -10 -7"/><path d="M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/></svg></button>
+                                                        <button class="btn btn-sm btn-icon btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#modal-pedit-<?= $pid ?>" title="Edit pricing rule" aria-label="Edit pricing rule"><svg xmlns="http://www.w3.org/2000/svg" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 7h-.01"/><path d="M3 21l3.75 -1l11.5 -11.5a2.121 2.121 0 0 0 -3 -3l-11.5 11.5l-1 3.75"/><path d="M13 6l3 3"/></svg></button>
+                                                        <button class="btn btn-sm btn-icon btn-outline-danger" type="button" data-bs-toggle="modal" data-bs-target="#modal-pdel-<?= $pid ?>" title="Delete pricing rule" aria-label="Delete pricing rule"><svg xmlns="http://www.w3.org/2000/svg" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M5 7l1 14h12l1 -14"/><path d="M9 7v-3h6v3"/></svg></button>
                                                     </div>
                                                 </td>
                                             </tr>
@@ -644,8 +637,7 @@ function shop_pricing_rule_form(
                                 </tbody>
                             </table>
                         </div>
-                        <?php if ($totalPages > 1): ?>
-                            <div class="card-footer d-flex align-items-center justify-content-between">
+                            <div class="card-footer shop-table-footer">
                                 <p class="m-0 text-secondary">
                                     Showing <?= $totalProducts > 0 ? (($pageNum - 1) * $perPage + 1) : 0 ?>
                                     &ndash; <?= min($pageNum * $perPage, $totalProducts) ?>
@@ -653,7 +645,6 @@ function shop_pricing_rule_form(
                                 </p>
                                 <?= shop_pricing_pagination($pageNum, $totalPages, $paginationExtra) ?>
                             </div>
-                        <?php endif; ?>
                     </div>
 
                 </div>

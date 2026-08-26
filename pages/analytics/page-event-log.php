@@ -30,6 +30,9 @@ $today = new DateTimeImmutable('today', $timezone);
 $startDate = trim((string) ($_GET['start'] ?? $today->modify('-6 days')->format('Y-m-d')));
 $endDate = trim((string) ($_GET['end'] ?? $today->format('Y-m-d')));
 $page = max(1, (int) ($_GET['page'] ?? 1));
+$searchValue = $_GET['search'] ?? '';
+$search = is_scalar($searchValue) ? trim((string) $searchValue) : '';
+$search = function_exists('mb_substr') ? mb_substr($search, 0, 120) : substr($search, 0, 120);
 
 $data = ['events' => [], 'page' => 1, 'per_page' => 15, 'total_rows' => 0, 'total_pages' => 1, 'offset' => 0];
 $dbError = '';
@@ -43,7 +46,11 @@ try {
 }
 
 $baseQuery = ['period' => $preset, 'start' => $startDate, 'end' => $endDate, 'path' => $trackedPath];
-$backQuery = http_build_query(['period' => $preset, 'start' => $startDate, 'end' => $endDate, 'sort_by' => $_GET['sort_by'] ?? 'page', 'sort_dir' => $_GET['sort_dir'] ?? 'asc']);
+$backQueryParams = ['period' => $preset, 'start' => $startDate, 'end' => $endDate, 'sort_by' => $_GET['sort_by'] ?? 'page', 'sort_dir' => $_GET['sort_dir'] ?? 'asc'];
+if ($search !== '') {
+    $backQueryParams['search'] = $search;
+}
+$backQuery = http_build_query($backQueryParams);
 $paginationLinks = build_pagination_links((int) $data['page'], (int) $data['total_pages']);
 ?><!doctype html>
 <html lang="en">

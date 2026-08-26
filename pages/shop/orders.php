@@ -51,7 +51,7 @@ function shop_orders_fetch_grouped(PDO $pdo, string $sql, array $ids, string $ke
 $statusOptions = ['PENDING', 'PAID', 'EXPIRED', 'FAILED', 'UNPAID', 'CANCELED', 'REFUNDED'];
 $statusFilter  = trim((string) ($_GET['status'] ?? ''));
 $query         = trim((string) ($_GET['q'] ?? ''));
-$perPage       = 25;
+$perPage       = 10;
 $pageNum       = max(1, (int) ($_GET['p'] ?? 1));
 
 $dbError      = null;
@@ -316,8 +316,12 @@ if ($statusFilter !== '') {
                         </div>
                     </div>
 
-                    <div class="card mb-3">
-                        <div class="card-body">
+                    <div class="card shop-table-card" id="orders-list">
+                        <div class="card-header">
+                            <div><h3 class="card-title mb-1">Orders List</h3><div class="text-secondary small">Search and review BRIX Shop transactions.</div></div>
+                            <?php if ($openOrders > 0): ?><div class="card-actions"><span class="badge bg-warning-lt text-warning"><?= number_format($openOrders, 0, ',', '.') ?> open checkout</span></div><?php endif; ?>
+                        </div>
+                        <div class="card-body border-bottom py-3 shop-table-filters">
                             <form class="row g-2 align-items-end" method="get" action="/shop/orders">
                                 <div class="col-sm">
                                     <label class="form-label">Search</label>
@@ -347,15 +351,6 @@ if ($statusFilter !== '') {
                                 </div>
                             </form>
                         </div>
-                    </div>
-
-                    <div class="card" id="orders-list">
-                        <div class="card-header d-flex align-items-center justify-content-between">
-                            <h3 class="card-title m-0">Orders List</h3>
-                            <?php if ($openOrders > 0): ?>
-                                <span class="badge bg-warning-lt text-warning"><?= number_format($openOrders, 0, ',', '.') ?> open checkout</span>
-                            <?php endif; ?>
-                        </div>
                         <div class="table-responsive">
                             <table class="table table-vcenter card-table">
                                 <thead>
@@ -374,7 +369,7 @@ if ($statusFilter !== '') {
                                             <td colspan="6" class="text-secondary text-center py-3">No orders found.</td>
                                         </tr>
                                     <?php else: ?>
-                                        <?php foreach ($orders as $order): ?>
+                                        <?php foreach ($orders as $orderIndex => $order): ?>
                                             <tr>
                                                 <td>
                                                     <div class="fw-medium"><?= shop_orders_esc($order['order_id']) ?></div>
@@ -399,16 +394,12 @@ if ($statusFilter !== '') {
                                                 <td>
                                                     <div class="d-flex flex-wrap gap-2">
                                                         <button type="button"
-                                                            class="btn btn-sm btn-primary"
+                                                            class="btn btn-sm btn-icon btn-primary"
                                                             data-shop-order-preview
-                                                            data-order-id="<?= shop_orders_esc($order['order_id']) ?>">
-                                                            Lihat Invoice
-                                                        </button>
-                                                        <button type="button"
-                                                            class="btn btn-sm btn-outline-secondary"
-                                                            data-bs-toggle="modal"
-                                                            data-bs-target="#modal-order-<?= shop_orders_esc($order['order_id']) ?>">
-                                                            Detail
+                                                            data-order-id="<?= shop_orders_esc($order['order_id']) ?>"
+                                                            data-order-detail-template="shop-order-detail-<?= (int) $orderIndex ?>"
+                                                            title="View order" aria-label="View order <?= shop_orders_esc($order['order_id']) ?>">
+                                                            <svg xmlns="http://www.w3.org/2000/svg" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3 -7 10 -7s10 7 10 7s-3 7 -10 7s-10 -7 -10 -7"/><path d="M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/></svg>
                                                         </button>
                                                     </div>
                                                 </td>
@@ -418,8 +409,7 @@ if ($statusFilter !== '') {
                                 </tbody>
                             </table>
                         </div>
-                        <?php if ($totalPages > 1): ?>
-                            <div class="card-footer d-flex align-items-center justify-content-between">
+                            <div class="card-footer shop-table-footer">
                                 <p class="m-0 text-secondary">
                                     Showing <?= $totalOrders > 0 ? (($pageNum - 1) * $perPage + 1) : 0 ?>
                                     &ndash; <?= min($pageNum * $perPage, $totalOrders) ?>
@@ -427,7 +417,6 @@ if ($statusFilter !== '') {
                                 </p>
                                 <?= shop_orders_pagination($pageNum, $totalPages, $paginationExtra) ?>
                             </div>
-                        <?php endif; ?>
                     </div>
 
                 </div>
@@ -435,18 +424,40 @@ if ($statusFilter !== '') {
         </div>
     </div>
 
-    <div class="modal modal-blur fade" id="modal-shop-order-preview" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal modal-blur fade" id="modal-shop-order-preview" tabindex="-1" role="dialog"
+        aria-labelledby="modal-shop-order-title" aria-hidden="true">
         <div class="modal-dialog modal-fullscreen-lg-down modal-xl modal-dialog-centered" role="document">
             <div class="modal-content">
                 <div class="modal-header d-block">
                     <div class="d-flex align-items-center justify-content-between">
-                        <h5 class="modal-title mb-0">Shop Invoice Preview</h5>
+                        <h5 class="modal-title mb-0" id="modal-shop-order-title">Shop Order</h5>
                         <button type="button" class="btn btn-sm btn-danger" data-bs-dismiss="modal">Close</button>
                     </div>
                     <div class="text-muted mt-1" id="modal-shop-preview-subtitle" style="font-size:.85rem;"></div>
+                    <div class="nav nav-tabs mt-3" role="tablist" aria-label="Order view">
+                        <button type="button" class="nav-link active" id="shop-order-invoice-tab"
+                            role="tab" aria-controls="shop-order-invoice-pane" aria-selected="true"
+                            data-shop-order-tab="invoice">Invoice</button>
+                        <button type="button" class="nav-link" id="shop-order-detail-tab"
+                            role="tab" aria-controls="shop-order-detail-pane" aria-selected="false" tabindex="-1"
+                            data-shop-order-tab="detail">Order Details</button>
+                    </div>
                 </div>
                 <div class="modal-body">
-                    <iframe id="shop-order-preview-frame" src="about:blank" title="Shop Invoice Preview"></iframe>
+                    <div class="tab-pane active show" id="shop-order-invoice-pane" role="tabpanel" aria-labelledby="shop-order-invoice-tab">
+                        <div class="text-center text-secondary py-5" id="shop-order-preview-loading" role="status">
+                            <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                            Loading invoice&hellip;
+                        </div>
+                        <div class="alert alert-danger d-none" id="shop-order-preview-error" role="alert">
+                            Invoice preview could not be loaded. Please close this dialog and try again.
+                        </div>
+                        <iframe id="shop-order-preview-frame" src="about:blank" title="Shop Invoice Preview" hidden></iframe>
+                    </div>
+                    <div class="tab-pane" id="shop-order-detail-pane" role="tabpanel"
+                        aria-labelledby="shop-order-detail-tab" hidden>
+                        <div id="shop-order-detail-content"></div>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-primary" id="btn-shop-order-download">
@@ -462,7 +473,7 @@ if ($statusFilter !== '') {
         </div>
     </div>
 
-    <?php foreach ($orders as $order): ?>
+    <?php foreach ($orders as $orderIndex => $order): ?>
         <?php
         $orderId    = (string) ($order['order_id'] ?? '');
         $payment    = $paymentsByOrder[$orderId][0] ?? null;
@@ -471,15 +482,7 @@ if ($statusFilter !== '') {
             + (int) ($order['referral_discount_total_amount'] ?? 0)
             + (int) ($order['shipping_discount_total_amount'] ?? 0);
         ?>
-        <div class="modal modal-blur fade" id="modal-order-<?= shop_orders_esc($orderId) ?>" tabindex="-1" role="dialog" aria-hidden="true">
-            <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title">Order Detail — <?= shop_orders_esc($orderId) ?></h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    <div class="modal-body">
-
+        <template id="shop-order-detail-<?= (int) $orderIndex ?>">
                         <div class="row g-3 mb-3">
                             <div class="col-sm-4">
                                 <div class="subheader mb-1">Customer</div>
@@ -566,13 +569,7 @@ if ($statusFilter !== '') {
                                 </tbody>
                             </table>
                         </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
-                    </div>
-                </div>
-            </div>
-        </div>
+        </template>
     <?php endforeach; ?>
 
     <script src="/assets/dist/js/tabler.js"></script>
@@ -583,33 +580,117 @@ if ($statusFilter !== '') {
             const previewButtons = document.querySelectorAll('[data-shop-order-preview]');
             const modalSubtitle = document.getElementById('modal-shop-preview-subtitle');
             const downloadButton = document.getElementById('btn-shop-order-download');
+            const loadingState = document.getElementById('shop-order-preview-loading');
+            const errorState = document.getElementById('shop-order-preview-error');
+            const detailContent = document.getElementById('shop-order-detail-content');
+            const tabButtons = previewModalEl?.querySelectorAll('[data-shop-order-tab]') || [];
+            const invoicePane = document.getElementById('shop-order-invoice-pane');
+            const detailPane = document.getElementById('shop-order-detail-pane');
             const ModalCtor = (typeof tabler !== 'undefined' && tabler.Modal)
                 ? tabler.Modal
                 : ((typeof bootstrap !== 'undefined' && bootstrap.Modal) ? bootstrap.Modal : null);
 
-            if (!previewModalEl || !previewFrame || !previewButtons.length || !ModalCtor) {
+            if (!previewModalEl || !previewFrame || !previewButtons.length || !ModalCtor
+                || !invoicePane || !detailPane || !detailContent) {
                 return;
             }
 
             const previewModal = new ModalCtor(previewModalEl);
             let currentOrderId = '';
+            let previewLoadTimer = null;
 
-            function openPreviewModal(orderId) {
+            function setPreviewState(state) {
+                loadingState?.classList.toggle('d-none', state !== 'loading');
+                errorState?.classList.toggle('d-none', state !== 'error');
+                previewFrame.hidden = state !== 'ready';
+            }
+
+            function activateTab(tabName, focusTab) {
+                const showInvoice = tabName !== 'detail';
+
+                invoicePane.hidden = !showInvoice;
+                detailPane.hidden = showInvoice;
+                invoicePane.classList.toggle('active', showInvoice);
+                invoicePane.classList.toggle('show', showInvoice);
+                detailPane.classList.toggle('active', !showInvoice);
+                detailPane.classList.toggle('show', !showInvoice);
+                downloadButton?.classList.toggle('d-none', !showInvoice);
+
+                tabButtons.forEach(function (tabButton) {
+                    const selected = tabButton.getAttribute('data-shop-order-tab') === (showInvoice ? 'invoice' : 'detail');
+                    tabButton.classList.toggle('active', selected);
+                    tabButton.setAttribute('aria-selected', selected ? 'true' : 'false');
+                    tabButton.tabIndex = selected ? 0 : -1;
+                    if (selected && focusTab) {
+                        tabButton.focus();
+                    }
+                });
+            }
+
+            function openPreviewModal(orderId, detailTemplateId) {
                 currentOrderId = orderId;
                 if (modalSubtitle) {
                     modalSubtitle.textContent = orderId ? '#' + orderId : '';
                 }
+
+                detailContent.replaceChildren();
+                const detailTemplate = document.getElementById(detailTemplateId);
+                if (detailTemplate instanceof HTMLTemplateElement) {
+                    detailContent.appendChild(detailTemplate.content.cloneNode(true));
+                } else {
+                    const detailError = document.createElement('div');
+                    detailError.className = 'alert alert-danger';
+                    detailError.setAttribute('role', 'alert');
+                    detailError.textContent = 'Order details could not be loaded.';
+                    detailContent.appendChild(detailError);
+                }
+
+                activateTab('invoice', false);
+                setPreviewState('loading');
+                previewFrame.style.height = '0';
                 previewFrame.src = '/shop/orders/preview?order_id=' + encodeURIComponent(orderId) + '&nobar=1';
+                window.clearTimeout(previewLoadTimer);
+                previewLoadTimer = window.setTimeout(function () {
+                    if (!previewFrame.hidden) {
+                        return;
+                    }
+                    setPreviewState('error');
+                }, 15000);
                 previewModal.show();
             }
 
             previewButtons.forEach(function (button) {
                 button.addEventListener('click', function () {
-                    openPreviewModal(button.getAttribute('data-order-id') || '');
+                    openPreviewModal(
+                        button.getAttribute('data-order-id') || '',
+                        button.getAttribute('data-order-detail-template') || ''
+                    );
+                });
+            });
+
+            tabButtons.forEach(function (tabButton) {
+                tabButton.addEventListener('click', function () {
+                    activateTab(tabButton.getAttribute('data-shop-order-tab') || 'invoice', false);
+                });
+
+                tabButton.addEventListener('keydown', function (event) {
+                    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+                        return;
+                    }
+                    event.preventDefault();
+                    activateTab(
+                        tabButton.getAttribute('data-shop-order-tab') === 'invoice' ? 'detail' : 'invoice',
+                        true
+                    );
                 });
             });
 
             previewFrame.addEventListener('load', function () {
+                if (previewFrame.getAttribute('src') === 'about:blank') {
+                    return;
+                }
+                window.clearTimeout(previewLoadTimer);
+                setPreviewState('ready');
                 try {
                     const doc = previewFrame.contentDocument || previewFrame.contentWindow.document;
                     if (doc && doc.documentElement) {
@@ -619,9 +700,18 @@ if ($statusFilter !== '') {
                 }
             });
 
+            previewFrame.addEventListener('error', function () {
+                window.clearTimeout(previewLoadTimer);
+                setPreviewState('error');
+            });
+
             previewModalEl.addEventListener('hidden.bs.modal', function () {
+                window.clearTimeout(previewLoadTimer);
                 previewFrame.src = 'about:blank';
                 previewFrame.style.height = '0';
+                setPreviewState('loading');
+                activateTab('invoice', false);
+                detailContent.replaceChildren();
                 currentOrderId = '';
                 if (modalSubtitle) {
                     modalSubtitle.textContent = '';
