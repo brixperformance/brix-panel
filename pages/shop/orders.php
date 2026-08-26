@@ -59,7 +59,7 @@ $orders       = [];
 $totalOrders  = 0;
 $paidOrders   = 0;
 $openOrders   = 0;
-$grossRevenue = 0;
+$totalPaid    = 0;
 $totalPages   = 1;
 $itemsByOrder     = [];
 $paymentsByOrder  = [];
@@ -190,12 +190,16 @@ try {
     $openStmt->execute();
     $openOrders = (int) $openStmt->fetchColumn();
 
-    $revStmt = $pdo->prepare("SELECT COALESCE(SUM(ord_payable_amount), 0) FROM tr_orders $whereSql");
+    $revStmt = $pdo->prepare(
+        "SELECT COALESCE(SUM(ord_payable_amount), 0) FROM tr_orders $whereSql"
+        . ($whereSql ? ' AND' : ' WHERE')
+        . " ord_status = 'PAID'"
+    );
     foreach ($params as $key => $value) {
         $revStmt->bindValue($key, $value, PDO::PARAM_STR);
     }
     $revStmt->execute();
-    $grossRevenue = (int) $revStmt->fetchColumn();
+    $totalPaid = (int) $revStmt->fetchColumn();
 } catch (PDOException $e) {
     $dbError = 'Database tidak tersedia. Pastikan tabel shop sudah dibuat.';
 }
@@ -305,8 +309,8 @@ if ($statusFilter !== '') {
                         <div class="col-sm-4">
                             <div class="card">
                                 <div class="card-body">
-                                    <div class="subheader">Grand Total</div>
-                                    <div class="h1 mb-0">IDR<?= number_format($grossRevenue, 0, ',', '.') ?></div>
+                                    <div class="subheader">Total Paid</div>
+                                    <div class="h1 mb-0 text-success">IDR<?= number_format($totalPaid, 0, ',', '.') ?></div>
                                 </div>
                             </div>
                         </div>

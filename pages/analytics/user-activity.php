@@ -46,6 +46,8 @@ function user_activity_build_url(array $overrides): string
 $eventType = trim((string) ($_GET['event_type'] ?? ''));
 $pagePath = trim((string) ($_GET['page_path'] ?? ''));
 $searchQuery = trim((string) ($_GET['q'] ?? ''));
+$dateFrom = trim((string) ($_GET['date_from'] ?? ''));
+$dateTo = trim((string) ($_GET['date_to'] ?? ''));
 $currentPage = max(1, (int) ($_GET['page'] ?? 1));
 $pageSize = 15;
 $dbError = '';
@@ -65,6 +67,26 @@ $totalPages = 1;
 try {
     $where = [];
     $params = [];
+
+    foreach ([['value' => $dateFrom, 'label' => 'Date from'], ['value' => $dateTo, 'label' => 'Date to']] as $dateInput) {
+        if ($dateInput['value'] !== '') {
+            $parsedDate = DateTimeImmutable::createFromFormat('!Y-m-d', $dateInput['value']);
+            if (!$parsedDate || $parsedDate->format('Y-m-d') !== $dateInput['value']) {
+                throw new InvalidArgumentException($dateInput['label'] . ' tidak valid.');
+            }
+        }
+    }
+    if ($dateFrom !== '' && $dateTo !== '' && $dateFrom > $dateTo) {
+        throw new InvalidArgumentException('Date from tidak boleh setelah Date to.');
+    }
+    if ($dateFrom !== '') {
+        $where[] = 'lua_created_at >= ?';
+        $params[] = $dateFrom . ' 00:00:00';
+    }
+    if ($dateTo !== '') {
+        $where[] = 'lua_created_at < ?';
+        $params[] = (new DateTimeImmutable($dateTo))->modify('+1 day')->format('Y-m-d 00:00:00');
+    }
 
     if ($eventType !== '') {
         $where[] = 'lua_event_type = ?';
@@ -106,7 +128,7 @@ try {
         LIMIT {$pageSize} OFFSET {$offset}
     ", $params);
 
-    $summary = user_activity_summary();
+    $summary = user_activity_summary($dateFrom, $dateTo);
     $eventOptions = user_activity_rows('SELECT DISTINCT lua_event_type AS value FROM log_user_activity ORDER BY lua_event_type ASC');
     $pageOptions = user_activity_rows('SELECT DISTINCT lua_page_path AS value FROM log_user_activity WHERE lua_page_path IS NOT NULL ORDER BY lua_page_path ASC');
 } catch (Throwable $exception) {
@@ -126,7 +148,7 @@ foreach ($topPageVisits as $pageVisit) {
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
     <meta http-equiv="X-UA-Compatible" content="ie=edge"/>
-    <title>User Activity - BRIX</title>
+    <title>Analytics Dashboard - BRIX</title>
     <link rel="icon" href="/favicon.ico" type="image/x-icon"/>
     <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon"/>
     <link href="/assets/dist/css/tabler.css" rel="stylesheet"/>
@@ -192,8 +214,8 @@ foreach ($topPageVisits as $pageVisit) {
                     <div class="row g-2 align-items-center">
                         <div class="col">
                             <div class="page-pretitle">BRIX Analytics</div>
-                            <h1 class="page-title">User Activity</h1>
-                            <div class="text-secondary mt-1">Pantau page views, clicks, dan aktivitas admin panel BRIX.</div>
+                            <h1 class="page-title">Analytics Dashboard</h1>
+                            <div class="text-secondary mt-1">Pantau page views, clicks, dan aktivitas BRIX Shop.</div>
                         </div>
                     </div>
                 </div>
@@ -279,7 +301,15 @@ foreach ($topPageVisits as $pageVisit) {
                     <div class="card mb-3">
                         <div class="card-body">
                             <form method="get" class="row g-3 align-items-end">
-                                <div class="col-md-3">
+                                <div class="col-md-2">
+                                    <label class="form-label">Date from</label>
+                                    <input class="form-control" type="date" name="date_from" value="<?= user_activity_esc($dateFrom) ?>">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">Date to</label>
+                                    <input class="form-control" type="date" name="date_to" value="<?= user_activity_esc($dateTo) ?>">
+                                </div>
+                                <div class="col-md-2">
                                     <label class="form-label">Event type</label>
                                     <select class="form-select" name="event_type">
                                         <option value="">All events</option>
@@ -288,7 +318,7 @@ foreach ($topPageVisits as $pageVisit) {
                                         <?php endforeach; ?>
                                     </select>
                                 </div>
-                                <div class="col-md-3">
+                                <div class="col-md-2">
                                     <label class="form-label">Page</label>
                                     <select class="form-select" name="page_path">
                                         <option value="">All pages</option>
@@ -297,7 +327,7 @@ foreach ($topPageVisits as $pageVisit) {
                                         <?php endforeach; ?>
                                     </select>
                                 </div>
-                                <div class="col-md-4">
+                                <div class="col-md-2">
                                     <label class="form-label">Search</label>
                                     <input class="form-control" type="text" name="q" value="<?= user_activity_esc($searchQuery) ?>" placeholder="User, target, page, or URL">
                                 </div>

@@ -196,6 +196,22 @@ $routes = [
 		'/shop/pricing' => 'shop_pricing',
 		'/shop/referrals' => 'shop_referrals',
 		'/user-activity' => 'user_activity',
+		'/page-events' => 'page_events',
+		'/page-events/home' => 'page_event_detail',
+		'/page-events/competition-series' => 'page_event_detail',
+		'/page-events/brake-pad' => 'page_event_detail',
+		'/page-events/street-series' => 'page_event_detail',
+		'/page-events/shipping' => 'page_event_detail',
+		'/page-events/home/detail' => 'page_event_log',
+		'/page-events/competition-series/detail' => 'page_event_log',
+		'/page-events/brake-pad/detail' => 'page_event_log',
+		'/page-events/street-series/detail' => 'page_event_log',
+		'/page-events/shipping/detail' => 'page_event_log',
+		'/page-events/home/activity' => 'page_event_log',
+		'/page-events/competition-series/activity' => 'page_event_log',
+		'/page-events/brake-pad/activity' => 'page_event_log',
+		'/page-events/street-series/activity' => 'page_event_log',
+		'/page-events/shipping/activity' => 'page_event_log',
 		'/api/user-activity/timeline' => 'api_user_activity_timeline',
 		'/billing' => 'billing_dashboard',
 		'/billing/dashboard' => 'billing_dashboard',
@@ -233,6 +249,11 @@ $routes = [
 ];
 
 $action = $routes[$method][$uri] ?? null;
+if ($method === 'GET' && preg_match('#^/page-events/(competition-series|brake-pad|street-series)/(\d+)$#', $uri, $pageEventMatches)) {
+	$action = 'page_event_log';
+	$_GET['event_group'] = $pageEventMatches[1];
+	$_GET['event_path'] = '/' . $pageEventMatches[1] . '/' . $pageEventMatches[2];
+}
 $publicActions = ['home', 'login_form', 'login_action'];
 
 if ($action === 'home') {
@@ -317,6 +338,15 @@ switch ($action) {
 		break;
 	case 'user_activity':
 		require BASE_PATH . '/pages/analytics/user-activity.php';
+		break;
+	case 'page_events':
+		require BASE_PATH . '/pages/analytics/page-events.php';
+		break;
+	case 'page_event_detail':
+		require BASE_PATH . '/pages/analytics/page-event-detail.php';
+		break;
+	case 'page_event_log':
+		require BASE_PATH . '/pages/analytics/page-event-log.php';
 		break;
 	case 'api_user_activity_timeline':
 		run_controller('/application/controllers/analytics/UserActivityTimelineController.php');

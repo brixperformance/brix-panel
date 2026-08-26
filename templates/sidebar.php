@@ -29,6 +29,7 @@ $shopRoutes = [
 
 $analyticsRoutes = [
 	'/user-activity',
+	'/page-events',
 ];
 
 $billingRoutes = [
@@ -45,7 +46,7 @@ $billingRoutes = [
 $isMasterOpen    = in_array($currentPath, $masterRoutes, true);
 $isWriterOpen    = in_array($currentPath, $writerRoutes, true);
 $isShopOpen      = in_array($currentPath, $shopRoutes, true);
-$isAnalyticsOpen = in_array($currentPath, $analyticsRoutes, true);
+$isAnalyticsOpen = in_array($currentPath, $analyticsRoutes, true) || str_starts_with($currentPath, '/page-events/');
 $isBillingOpen   = in_array($currentPath, $billingRoutes, true);
 
 $menuGroups = [
@@ -99,7 +100,8 @@ $menuGroups = [
 		'icon' => 'activity',
 		'open' => $isAnalyticsOpen,
 		'items' => [
-			['href' => '/user-activity', 'label' => 'User Activity'],
+			['href' => '/user-activity', 'label' => 'Dashboard'],
+			['href' => '/page-events', 'label' => 'Page Events'],
 		],
 	],
 ];

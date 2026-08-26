@@ -408,41 +408,58 @@ function user_activity_compare_hours(DateTimeImmutable $day, string $metric, str
     ];
 }
 
-function user_activity_summary(): array
+function user_activity_summary(string $dateFrom = '', string $dateTo = ''): array
 {
+    $dateConditions = [];
+    $dateParams = [];
+    if ($dateFrom !== '') {
+        $dateConditions[] = 'lua_created_at >= ?';
+        $dateParams[] = $dateFrom . ' 00:00:00';
+    }
+    if ($dateTo !== '') {
+        $end = (new DateTimeImmutable($dateTo))->modify('+1 day')->format('Y-m-d 00:00:00');
+        $dateConditions[] = 'lua_created_at < ?';
+        $dateParams[] = $end;
+    }
+    $dateSql = $dateConditions ? implode(' AND ', $dateConditions) : '';
+    $where = static fn (string $condition = ''): string => ($dateSql !== '' || $condition !== '')
+        ? ' WHERE ' . implode(' AND ', array_filter([$condition, $dateSql]))
+        : '';
+
     return [
         'stats' => [
-            'total_events' => user_activity_count('SELECT COUNT(*) FROM log_user_activity'),
-            'page_views' => user_activity_count("SELECT COUNT(*) FROM log_user_activity WHERE lua_event_type = 'page_view'"),
-            'clicks' => user_activity_count("SELECT COUNT(*) FROM log_user_activity WHERE lua_event_type = 'click'"),
-            'unique_users' => user_activity_count('SELECT COUNT(DISTINCT COALESCE(lua_user_id, lua_session_id)) FROM log_user_activity WHERE COALESCE(lua_user_id, lua_session_id) IS NOT NULL'),
+            'total_events' => user_activity_count('SELECT COUNT(*) FROM log_user_activity' . $where(), $dateParams),
+            'page_views' => user_activity_count("SELECT COUNT(*) FROM log_user_activity" . $where("lua_event_type = 'page_view'"), $dateParams),
+            'clicks' => user_activity_count("SELECT COUNT(*) FROM log_user_activity" . $where("lua_event_type = 'click'"), $dateParams),
+            'unique_users' => user_activity_count('SELECT COUNT(DISTINCT COALESCE(lua_user_id, lua_session_id)) FROM log_user_activity' . $where('COALESCE(lua_user_id, lua_session_id) IS NOT NULL'), $dateParams),
         ],
         'top_pages' => user_activity_rows("
             SELECT COALESCE(NULLIF(SUBSTRING_INDEX(lua_page_path, '?', 1), ''), '(unknown)') AS label, COUNT(*) AS value
             FROM log_user_activity
-            WHERE lua_event_type = 'page_view'
+            " . $where("lua_event_type = 'page_view'") . "
             GROUP BY COALESCE(NULLIF(SUBSTRING_INDEX(lua_page_path, '?', 1), ''), '(unknown)')
             ORDER BY value DESC, label ASC
             LIMIT 8
-        "),
+        ", $dateParams),
         'top_targets' => user_activity_rows("
             SELECT
                 COALESCE(NULLIF(lua_target_label, ''), NULLIF(lua_target_id, ''), '(unknown)') AS label,
                 COALESCE(lua_target_type, 'click') AS type,
                 COUNT(*) AS value
             FROM log_user_activity
-            WHERE lua_event_type = 'click'
+            " . $where("lua_event_type = 'click'") . "
             GROUP BY label, type
             ORDER BY value DESC, label ASC
             LIMIT 8
-        "),
+        ", $dateParams),
         'event_types' => user_activity_rows("
             SELECT lua_event_type AS label, COUNT(*) AS value
             FROM log_user_activity
+            " . $where() . "
             GROUP BY lua_event_type
             ORDER BY value DESC, label ASC
             LIMIT 8
-        "),
+        ", $dateParams),
         'recent' => user_activity_rows("
             SELECT
                 lua_id,
@@ -456,8 +473,204 @@ function user_activity_summary(): array
                 lua_target_url,
                 lua_created_at
             FROM log_user_activity
+            " . $where() . "
             ORDER BY lua_created_at DESC, lua_id DESC
             LIMIT 10
-        "),
+        ", $dateParams),
+    ];
+}
+
+function user_activity_page_event_breakdown(string $startDate, string $endDate): array
+{
+    $timezone = new DateTimeZone('Asia/Jakarta');
+    $start = DateTimeImmutable::createFromFormat('!Y-m-d', $startDate, $timezone);
+    $end = DateTimeImmutable::createFromFormat('!Y-m-d', $endDate, $timezone);
+    if (!$start || $start->format('Y-m-d') !== $startDate || !$end || $end->format('Y-m-d') !== $endDate || $start > $end) {
+        throw new InvalidArgumentException('Date range tidak valid.');
+    }
+    if (((int) $start->diff($end)->days) + 1 > 366) {
+        throw new InvalidArgumentException('Date range maksimal 366 hari.');
+    }
+
+    $from = $start->format('Y-m-d 00:00:00');
+    $until = $end->modify('+1 day')->format('Y-m-d 00:00:00');
+    $normalizedPath = "COALESCE(NULLIF(TRIM(TRAILING '/' FROM SUBSTRING_INDEX(lua_page_path, '?', 1)), ''), '/')";
+    $definitions = [
+        ['key' => 'home', 'label' => 'Home', 'paths' => ['/', '/home']],
+        ['key' => 'competition-series', 'label' => 'Competition Series', 'paths' => ['/competition-series']],
+        ['key' => 'brake-pad', 'label' => 'Brake Pad', 'paths' => ['/brake-pad']],
+        ['key' => 'street-series', 'label' => 'Street Series', 'paths' => ['/street-series']],
+        ['key' => 'shipping', 'label' => 'Shipping', 'paths' => ['/shipping']],
+    ];
+
+    $result = [];
+    foreach ($definitions as $definition) {
+        $placeholders = implode(', ', array_fill(0, count($definition['paths']), '?'));
+        $baseParams = [$from, $until, ...$definition['paths']];
+        $summary = user_activity_rows("
+            SELECT
+                COUNT(*) AS total_events,
+                SUM(lua_event_type = 'page_view') AS page_views,
+                SUM(lua_event_type = 'click') AS clicks,
+                COUNT(DISTINCT COALESCE(lua_user_id, lua_session_id)) AS unique_users,
+                COUNT(DISTINCT CASE WHEN lua_event_type = 'page_view' THEN COALESCE(lua_user_id, lua_session_id) END) AS unique_visitors
+            FROM log_user_activity
+            WHERE lua_created_at >= ? AND lua_created_at < ?
+              AND {$normalizedPath} IN ({$placeholders})
+        ", $baseParams)[0] ?? [];
+
+        $result[] = $definition + ['summary' => $summary];
+    }
+
+    return $result;
+}
+
+function user_activity_page_group_detail(string $group, string $startDate, string $endDate, int $page = 1, int $perPage = 10, string $sortBy = 'page', string $sortDirection = 'asc'): array
+{
+    $definitions = [
+        'home' => ['label' => 'Home', 'paths' => ['/', '/home'], 'product_prefix' => null],
+        'competition-series' => ['label' => 'Competition Series', 'paths' => ['/competition-series'], 'product_prefix' => '/competition-series/'],
+        'brake-pad' => ['label' => 'Brake Pad', 'paths' => ['/brake-pad'], 'product_prefix' => '/brake-pad/'],
+        'street-series' => ['label' => 'Street Series', 'paths' => ['/street-series'], 'product_prefix' => '/street-series/'],
+        'shipping' => ['label' => 'Shipping', 'paths' => ['/shipping'], 'product_prefix' => null],
+    ];
+    if (!isset($definitions[$group])) {
+        throw new InvalidArgumentException('Page group tidak ditemukan.');
+    }
+
+    $timezone = new DateTimeZone('Asia/Jakarta');
+    $start = DateTimeImmutable::createFromFormat('!Y-m-d', $startDate, $timezone);
+    $end = DateTimeImmutable::createFromFormat('!Y-m-d', $endDate, $timezone);
+    if (!$start || $start->format('Y-m-d') !== $startDate || !$end || $end->format('Y-m-d') !== $endDate || $start > $end) {
+        throw new InvalidArgumentException('Date range tidak valid.');
+    }
+    if (((int) $start->diff($end)->days) + 1 > 366) {
+        throw new InvalidArgumentException('Date range maksimal 366 hari.');
+    }
+
+    $definition = $definitions[$group];
+    $normalizedPath = "COALESCE(NULLIF(TRIM(TRAILING '/' FROM SUBSTRING_INDEX(lua_page_path, '?', 1)), ''), '/')";
+    $conditions = [];
+    $pathParams = [];
+    foreach ($definition['paths'] as $path) {
+        $conditions[] = "{$normalizedPath} = ?";
+        $pathParams[] = $path;
+    }
+    if ($definition['product_prefix'] !== null) {
+        $conditions[] = "{$normalizedPath} REGEXP ?";
+        $pathParams[] = '^' . $definition['product_prefix'] . '[0-9]+$';
+    }
+
+    $dateParams = [
+        $start->format('Y-m-d 00:00:00'),
+        $end->modify('+1 day')->format('Y-m-d 00:00:00'),
+    ];
+    $whereSql = "lua_created_at >= ? AND lua_created_at < ? AND (" . implode(' OR ', $conditions) . ")";
+    $queryParams = [...$dateParams, ...$pathParams];
+    $totalRows = user_activity_count("
+        SELECT COUNT(DISTINCT {$normalizedPath})
+        FROM log_user_activity
+        WHERE {$whereSql}
+    ", $queryParams);
+    $perPage = max(1, min(100, $perPage));
+    $totalPages = max(1, (int) ceil($totalRows / $perPage));
+    $page = min(max(1, $page), $totalPages);
+    $offset = ($page - 1) * $perPage;
+    $sortColumns = [
+        'visitors' => 'unique_visitors',
+        'views' => 'page_views',
+        'clicks' => 'clicks',
+        'events' => 'total_events',
+        'activity' => 'last_activity',
+    ];
+    if ($sortBy !== 'page' && !isset($sortColumns[$sortBy])) {
+        $sortBy = 'page';
+    }
+    $sortDirection = strtolower($sortDirection) === 'desc' ? 'desc' : 'asc';
+    if ($sortBy === 'page') {
+        $pageDirection = strtoupper($sortDirection);
+        $orderBy = "CASE WHEN page_path IN (" . implode(', ', array_fill(0, count($definition['paths']), '?')) . ") THEN 0 ELSE 1 END {$pageDirection}, CAST(SUBSTRING_INDEX(page_path, '/', -1) AS UNSIGNED) {$pageDirection}, page_path {$pageDirection}";
+    } else {
+        $orderBy = $sortColumns[$sortBy] . ' ' . strtoupper($sortDirection) . ', page_path ASC';
+    }
+    $sortParams = $sortBy === 'page' ? $definition['paths'] : [];
+
+    $rows = user_activity_rows("
+        SELECT
+            {$normalizedPath} AS page_path,
+            COUNT(DISTINCT CASE WHEN lua_event_type = 'page_view' THEN COALESCE(lua_user_id, lua_session_id) END) AS unique_visitors,
+            SUM(lua_event_type = 'page_view') AS page_views,
+            SUM(lua_event_type = 'click') AS clicks,
+            COUNT(*) AS total_events,
+            MAX(lua_created_at) AS last_activity
+        FROM log_user_activity
+        WHERE {$whereSql}
+        GROUP BY page_path
+        ORDER BY {$orderBy}
+        LIMIT {$perPage} OFFSET {$offset}
+    ", [
+        ...$queryParams,
+        ...$sortParams,
+    ]);
+
+    return [
+        'key' => $group,
+        'label' => $definition['label'],
+        'pages' => $rows,
+        'page' => $page,
+        'per_page' => $perPage,
+        'total_rows' => $totalRows,
+        'total_pages' => $totalPages,
+        'offset' => $offset,
+        'sort_by' => $sortBy,
+        'sort_direction' => $sortDirection,
+    ];
+}
+
+function user_activity_page_event_log(string $group, string $pagePath, string $startDate, string $endDate, int $page = 1, int $perPage = 15): array
+{
+    $allowed = [
+        'home' => '#^/(?:home)?$#',
+        'competition-series' => '#^/competition-series(?:/[0-9]+)?$#',
+        'brake-pad' => '#^/brake-pad(?:/[0-9]+)?$#',
+        'street-series' => '#^/street-series(?:/[0-9]+)?$#',
+        'shipping' => '#^/shipping$#',
+    ];
+    if (!isset($allowed[$group]) || !preg_match($allowed[$group], $pagePath)) {
+        throw new InvalidArgumentException('Page tidak valid untuk group ini.');
+    }
+
+    $timezone = new DateTimeZone('Asia/Jakarta');
+    $start = DateTimeImmutable::createFromFormat('!Y-m-d', $startDate, $timezone);
+    $end = DateTimeImmutable::createFromFormat('!Y-m-d', $endDate, $timezone);
+    if (!$start || $start->format('Y-m-d') !== $startDate || !$end || $end->format('Y-m-d') !== $endDate || $start > $end) {
+        throw new InvalidArgumentException('Date range tidak valid.');
+    }
+
+    $normalizedPath = "COALESCE(NULLIF(TRIM(TRAILING '/' FROM SUBSTRING_INDEX(lua_page_path, '?', 1)), ''), '/')";
+    $params = [$start->format('Y-m-d 00:00:00'), $end->modify('+1 day')->format('Y-m-d 00:00:00'), $pagePath];
+    $whereSql = "lua_created_at >= ? AND lua_created_at < ? AND {$normalizedPath} = ?";
+    $totalRows = user_activity_count("SELECT COUNT(*) FROM log_user_activity WHERE {$whereSql}", $params);
+    $perPage = max(1, min(100, $perPage));
+    $totalPages = max(1, (int) ceil($totalRows / $perPage));
+    $page = min(max(1, $page), $totalPages);
+    $offset = ($page - 1) * $perPage;
+
+    $rows = user_activity_rows("
+        SELECT lua_id, lua_user_name, lua_user_id, lua_session_id, lua_event_type,
+               lua_target_type, lua_target_id, lua_target_label, lua_target_url, lua_created_at
+        FROM log_user_activity
+        WHERE {$whereSql}
+        ORDER BY lua_created_at DESC, lua_id DESC
+        LIMIT {$perPage} OFFSET {$offset}
+    ", $params);
+
+    return [
+        'events' => $rows,
+        'page' => $page,
+        'per_page' => $perPage,
+        'total_rows' => $totalRows,
+        'total_pages' => $totalPages,
+        'offset' => $offset,
     ];
 }
