@@ -96,8 +96,8 @@ try {
                                     <option value="custom" <?= $preset === 'custom' ? 'selected' : '' ?>>Custom</option>
                                 </select>
                             </div>
-                            <div class="col-md-3"><label class="form-label">Start date</label><input class="form-control" type="date" name="start" value="<?= page_events_esc($startDate) ?>"></div>
-                            <div class="col-md-3"><label class="form-label">End date</label><input class="form-control" type="date" name="end" value="<?= page_events_esc($endDate) ?>"></div>
+                            <div class="col-md-3 <?= $preset === 'custom' ? '' : 'd-none' ?>" data-custom-date><label class="form-label">Start date</label><input class="form-control" type="date" name="start" value="<?= page_events_esc($startDate) ?>"></div>
+                            <div class="col-md-3 <?= $preset === 'custom' ? '' : 'd-none' ?>" data-custom-date><label class="form-label">End date</label><input class="form-control" type="date" name="end" value="<?= page_events_esc($endDate) ?>"></div>
                             <div class="col-md-3"><button class="btn btn-primary w-100" type="submit">Apply period</button></div>
                         </form>
                     </div>
@@ -135,6 +135,17 @@ try {
     </div>
 </div>
 <script src="/assets/dist/js/tabler.js"></script>
+<script>
+(function () {
+    const period = document.getElementById('page-events-period');
+    const fields = document.querySelectorAll('[data-custom-date]');
+    function toggleCustomDates() {
+        fields.forEach(function (field) { field.classList.toggle('d-none', period.value !== 'custom'); });
+    }
+    period && period.addEventListener('change', toggleCustomDates);
+    toggleCustomDates();
+})();
+</script>
 <script src="/assets/js/idle-timeout.js" defer></script>
 </body>
 </html>

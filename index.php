@@ -213,18 +213,6 @@ $routes = [
 		'/page-events/street-series/activity' => 'page_event_log',
 		'/page-events/shipping/activity' => 'page_event_log',
 		'/api/user-activity/timeline' => 'api_user_activity_timeline',
-		'/billing' => 'billing_dashboard',
-		'/billing/dashboard' => 'billing_dashboard',
-		'/billing/invoice' => 'billing_invoice_workspace',
-		'/billing/customers' => 'billing_customers',
-		'/billing/customers/sticker' => 'billing_customer_sticker',
-		'/billing/invoices' => 'billing_invoices',
-		'/billing/invoices/preview' => 'billing_invoice_preview',
-		'/billing/invoices/pdf' => 'billing_invoice_pdf',
-		'/billing/payments' => 'billing_payments',
-		'/billing/exports' => 'billing_exports',
-		'/billing/migration' => 'billing_migration',
-		'/billing/api' => 'billing_canonical_api',
 	],
 	'POST' => [
 		'/login' => 'login_action',
@@ -239,12 +227,6 @@ $routes = [
 		'/api/shipping-quote' => 'api_shipping_quote',
 		'/shop/pricing' => 'shop_pricing',
 		'/shop/referrals' => 'shop_referrals',
-		'/billing/customers' => 'billing_customers',
-		'/billing/invoices' => 'billing_invoices',
-		'/billing/payments' => 'billing_payments',
-		'/billing/exports' => 'billing_exports',
-		'/billing/migration' => 'billing_migration',
-		'/billing/api' => 'billing_canonical_api',
 	],
 ];
 
@@ -257,7 +239,7 @@ if ($method === 'GET' && preg_match('#^/page-events/(competition-series|brake-pa
 $publicActions = ['home', 'login_form', 'login_action'];
 
 if ($action === 'home') {
-	header('Location: ' . (!empty($_SESSION['logged_in']) ? '/billing/dashboard' : '/login'), true, 302);
+	header('Location: ' . (!empty($_SESSION['logged_in']) ? '/shop/dashboard' : '/login'), true, 302);
 	exit;
 }
 
@@ -350,39 +332,6 @@ switch ($action) {
 		break;
 	case 'api_user_activity_timeline':
 		run_controller('/application/controllers/analytics/UserActivityTimelineController.php');
-		break;
-	case 'billing_dashboard':
-		require BASE_PATH . '/pages/billing/dashboard.php';
-		break;
-	case 'billing_invoice_workspace':
-		require BASE_PATH . '/pages/billing/invoice-workspace.php';
-		break;
-	case 'billing_canonical_api':
-		run_controller('/application/controllers/billing/CanonicalApiController.php');
-		break;
-	case 'billing_customers':
-		require BASE_PATH . '/pages/billing/customers.php';
-		break;
-	case 'billing_customer_sticker':
-		require BASE_PATH . '/pages/billing/customer-sticker.php';
-		break;
-	case 'billing_invoices':
-		require BASE_PATH . '/pages/billing/invoices.php';
-		break;
-	case 'billing_invoice_preview':
-		require BASE_PATH . '/pages/billing/invoice-preview.php';
-		break;
-	case 'billing_invoice_pdf':
-		require BASE_PATH . '/pages/billing/invoice-pdf.php';
-		break;
-	case 'billing_payments':
-		require BASE_PATH . '/pages/billing/payments.php';
-		break;
-	case 'billing_exports':
-		require BASE_PATH . '/pages/billing/exports.php';
-		break;
-	case 'billing_migration':
-		require BASE_PATH . '/pages/billing/migration.php';
 		break;
 	default:
 		http_response_code(404);

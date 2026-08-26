@@ -46,8 +46,23 @@ function user_activity_build_url(array $overrides): string
 $eventType = trim((string) ($_GET['event_type'] ?? ''));
 $pagePath = trim((string) ($_GET['page_path'] ?? ''));
 $searchQuery = trim((string) ($_GET['q'] ?? ''));
-$dateFrom = trim((string) ($_GET['date_from'] ?? ''));
-$dateTo = trim((string) ($_GET['date_to'] ?? ''));
+$rawDateFrom = trim((string) ($_GET['date_from'] ?? ''));
+$rawDateTo = trim((string) ($_GET['date_to'] ?? ''));
+$datePreset = trim((string) ($_GET['period'] ?? (($rawDateFrom !== '' || $rawDateTo !== '') ? 'custom' : '7d')));
+if (!in_array($datePreset, ['today', '7d', '30d', 'custom'], true)) {
+    $datePreset = '7d';
+}
+$dashboardToday = new DateTimeImmutable('today', new DateTimeZone('Asia/Jakarta'));
+$dateTo = $dashboardToday->format('Y-m-d');
+$dateFrom = $dashboardToday->modify('-6 days')->format('Y-m-d');
+if ($datePreset === 'today') {
+    $dateFrom = $dateTo;
+} elseif ($datePreset === '30d') {
+    $dateFrom = $dashboardToday->modify('-29 days')->format('Y-m-d');
+} elseif ($datePreset === 'custom') {
+    $dateFrom = $rawDateFrom !== '' ? $rawDateFrom : $dateFrom;
+    $dateTo = $rawDateTo !== '' ? $rawDateTo : $dateTo;
+}
 $currentPage = max(1, (int) ($_GET['page'] ?? 1));
 $pageSize = 15;
 $dbError = '';
@@ -302,10 +317,19 @@ foreach ($topPageVisits as $pageVisit) {
                         <div class="card-body">
                             <form method="get" class="row g-3 align-items-end">
                                 <div class="col-md-2">
+                                    <label class="form-label">Period</label>
+                                    <select class="form-select" name="period" id="dashboard-period">
+                                        <option value="today" <?= $datePreset === 'today' ? 'selected' : '' ?>>Today</option>
+                                        <option value="7d" <?= $datePreset === '7d' ? 'selected' : '' ?>>Last 7 days</option>
+                                        <option value="30d" <?= $datePreset === '30d' ? 'selected' : '' ?>>Last 30 days</option>
+                                        <option value="custom" <?= $datePreset === 'custom' ? 'selected' : '' ?>>Custom</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-2 <?= $datePreset === 'custom' ? '' : 'd-none' ?>" data-dashboard-custom-date>
                                     <label class="form-label">Date from</label>
                                     <input class="form-control" type="date" name="date_from" value="<?= user_activity_esc($dateFrom) ?>">
                                 </div>
-                                <div class="col-md-2">
+                                <div class="col-md-2 <?= $datePreset === 'custom' ? '' : 'd-none' ?>" data-dashboard-custom-date>
                                     <label class="form-label">Date to</label>
                                     <input class="form-control" type="date" name="date_to" value="<?= user_activity_esc($dateTo) ?>">
                                 </div>
@@ -406,6 +430,17 @@ foreach ($topPageVisits as $pageVisit) {
 
     <script src="/assets/dist/js/tabler.js"></script>
     <script src="/assets/dist/tabler-dev/core/libs/apexcharts/dist/apexcharts.min.js"></script>
+    <script>
+    (function () {
+        const period = document.getElementById('dashboard-period');
+        const fields = document.querySelectorAll('[data-dashboard-custom-date]');
+        function toggleCustomDates() {
+            fields.forEach(function (field) { field.classList.toggle('d-none', period.value !== 'custom'); });
+        }
+        period && period.addEventListener('change', toggleCustomDates);
+        toggleCustomDates();
+    })();
+    </script>
     <script src="/assets/js/analytics/user-activity.js?v=<?= filemtime(BASE_PATH . '/assets/js/analytics/user-activity.js') ?>" defer></script>
     <script src="/assets/js/idle-timeout.js" defer></script>
 </body>

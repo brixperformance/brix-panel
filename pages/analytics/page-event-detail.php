@@ -129,11 +129,11 @@ $detailUrl = static function (int $page) use ($baseQuery, $sortBy, $sortDirectio
                                     <option value="custom" <?= $preset === 'custom' ? 'selected' : '' ?>>Custom</option>
                                 </select>
                             </div>
-                            <div class="col-sm-6 col-md-3 col-lg-2">
+                            <div class="col-sm-6 col-md-3 col-lg-2 <?= $preset === 'custom' ? '' : 'd-none' ?>" data-detail-custom-date>
                                 <label class="form-label">Start date</label>
                                 <input class="form-control" type="date" name="start" id="detail-start" value="<?= page_event_detail_esc($startDate) ?>">
                             </div>
-                            <div class="col-sm-6 col-md-3 col-lg-2">
+                            <div class="col-sm-6 col-md-3 col-lg-2 <?= $preset === 'custom' ? '' : 'd-none' ?>" data-detail-custom-date>
                                 <label class="form-label">End date</label>
                                 <input class="form-control" type="date" name="end" id="detail-end" value="<?= page_event_detail_esc($endDate) ?>">
                             </div>
@@ -208,9 +208,15 @@ $detailUrl = static function (int $page) use ($baseQuery, $sortBy, $sortDirectio
     const period = document.getElementById('detail-period');
     const start = document.getElementById('detail-start');
     const end = document.getElementById('detail-end');
+    const fields = document.querySelectorAll('[data-detail-custom-date]');
+    function toggleCustomDates() {
+        fields.forEach(function (field) { field.classList.toggle('d-none', period.value !== 'custom'); });
+    }
+    period && period.addEventListener('change', toggleCustomDates);
     [start, end].forEach(function (input) {
         input && input.addEventListener('change', function () { period.value = 'custom'; });
     });
+    toggleCustomDates();
 })();
 </script>
 <script src="/assets/js/idle-timeout.js" defer></script>

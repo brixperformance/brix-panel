@@ -23,8 +23,10 @@ function shop_customers_money(mixed $value): string
 }
 
 $allowedStatuses = ['ACTIVE', 'INACTIVE', 'BLOCKED'];
-$query = mb_substr(trim(is_scalar($_GET['q'] ?? '') ? (string) $_GET['q'] : ''), 0, 100);
-$status = strtoupper(trim(is_scalar($_GET['status'] ?? '') ? (string) $_GET['status'] : ''));
+$queryParam = $_GET['q'] ?? '';
+$statusParam = $_GET['status'] ?? '';
+$query = mb_substr(trim(is_scalar($queryParam) ? (string) $queryParam : ''), 0, 100);
+$status = strtoupper(trim(is_scalar($statusParam) ? (string) $statusParam : ''));
 $status = in_array($status, $allowedStatuses, true) ? $status : '';
 $pageNum = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT, [
     'options' => ['default' => 1, 'min_range' => 1, 'max_range' => 10000],

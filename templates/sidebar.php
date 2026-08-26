@@ -32,34 +32,12 @@ $analyticsRoutes = [
 	'/page-events',
 ];
 
-$billingRoutes = [
-	'/billing/dashboard',
-	'/billing/invoice',
-	'/billing/customers',
-	'/billing/invoices',
-	'/billing/invoices/preview',
-	'/billing/payments',
-	'/billing/exports',
-	'/billing/migration',
-];
-
 $isMasterOpen    = in_array($currentPath, $masterRoutes, true);
 $isWriterOpen    = in_array($currentPath, $writerRoutes, true);
 $isShopOpen      = in_array($currentPath, $shopRoutes, true);
 $isAnalyticsOpen = in_array($currentPath, $analyticsRoutes, true) || str_starts_with($currentPath, '/page-events/');
-$isBillingOpen   = in_array($currentPath, $billingRoutes, true);
 
 $menuGroups = [
-	[
-		'id' => 'sidebar-billing',
-		'title' => 'BRIX Billing',
-		'icon' => 'cash',
-		'open' => $isBillingOpen,
-		'items' => [
-			['href' => '/billing/dashboard', 'label' => 'Transaction Dashboard'],
-			['href' => '/billing/invoice', 'label' => 'Buat Invoice'],
-		],
-	],
 	[
 		'id' => 'sidebar-data-hub',
 		'title' => 'BRIX Data Hub',
@@ -207,3 +185,4 @@ function sidebar_icon(string $name): string
 		</div>
 	</div>
 </aside>
+<script src="/assets/js/analytics/combobox.js?v=<?= (int) @filemtime(dirname(__DIR__) . '/assets/js/analytics/combobox.js') ?>" defer></script>
