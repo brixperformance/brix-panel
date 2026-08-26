@@ -185,4 +185,5 @@ function sidebar_icon(string $name): string
 		</div>
 	</div>
 </aside>
+<link rel="stylesheet" href="/assets/css/analytics-combobox.css?v=<?= (int) @filemtime(dirname(__DIR__) . '/assets/css/analytics-combobox.css') ?>">
 <script src="/assets/js/analytics/combobox.js?v=<?= (int) @filemtime(dirname(__DIR__) . '/assets/js/analytics/combobox.js') ?>" defer></script>
