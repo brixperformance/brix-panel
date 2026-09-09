@@ -17,6 +17,7 @@ $writerRoutes = [
 	'/master-article',
 	'/master-article/create',
 	'/master-article/update',
+	'/article-assets',
 ];
 
 $shopRoutes = [
@@ -57,6 +58,7 @@ $menuGroups = [
 		'open' => $isWriterOpen,
 		'items' => [
 			['href' => '/master-article', 'label' => 'Master Article'],
+			['href' => '/article-assets', 'label' => 'Article Assets'],
 		],
 	],
 	[

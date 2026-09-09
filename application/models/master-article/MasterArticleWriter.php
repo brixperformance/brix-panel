@@ -136,7 +136,7 @@ final class MasterArticleWriter
 
         $prefix = $map[$category];
         $result = $this->exec->executeSelect(
-            'SELECT MAX(CAST(SUBSTRING(msa_code, 3) AS UNSIGNED)) AS mx FROM ms_articles WHERE msa_code LIKE ?',
+            'SELECT MAX(CAST(SUBSTRING(mah_id, 3) AS UNSIGNED)) AS mx FROM ms_article_head WHERE mah_id LIKE ?',
             [$prefix . '%'],
             'row'
         );
@@ -154,22 +154,30 @@ final class MasterArticleWriter
         $old = [
             'msa_code' => '',
             'msa_title' => '',
+            'msa_title_id' => '',
             'msa_subtitle' => '',
+            'msa_subtitle_id' => '',
             'msa_slug' => '',
             'msa_category' => '',
             'msa_date' => date('Y-m-d'),
             'msa_meta_description' => '',
+            'msa_meta_description_id' => '',
             'head_header_alt' => '',
+            'head_header_alt_id' => '',
         ];
 
         $msaCode = $old['msa_code'] = strtoupper($this->sval($post, 'msa_code'));
         $msaTitle = $old['msa_title'] = $this->sval($post, 'msa_title');
+        $msaTitleId = $old['msa_title_id'] = $this->sval($post, 'msa_title_id');
         $msaSubtitle = $old['msa_subtitle'] = $this->sval($post, 'msa_subtitle');
+        $msaSubtitleId = $old['msa_subtitle_id'] = $this->sval($post, 'msa_subtitle_id');
         $msaSlug = $old['msa_slug'] = strtolower($this->sval($post, 'msa_slug'));
         $msaCategory = $old['msa_category'] = $this->sval($post, 'msa_category');
         $msaDate = $old['msa_date'] = $this->sval($post, 'msa_date', date('Y-m-d'));
         $msaMetaDescription = $old['msa_meta_description'] = $this->sval($post, 'msa_meta_description');
+        $msaMetaDescriptionId = $old['msa_meta_description_id'] = $this->sval($post, 'msa_meta_description_id');
         $headerAlt = $old['head_header_alt'] = $this->sval($post, 'head_header_alt');
+        $headerAltId = $old['head_header_alt_id'] = $this->sval($post, 'head_header_alt_id');
         $blocks = is_array($post['blocks'] ?? null) ? $post['blocks'] : [];
 
         if ($msaSlug !== '') {
@@ -213,7 +221,7 @@ final class MasterArticleWriter
         }
 
         $ordinalResult = $this->exec->executeSelect(
-            'SELECT COALESCE(MAX(CAST(msa_ordinal AS UNSIGNED)), 0) AS maxo FROM ms_articles',
+            'SELECT COALESCE(MAX(CAST(mah_legacy_ordinal AS UNSIGNED)), 0) AS maxo FROM ms_article_head',
             [],
             'row'
         );
@@ -225,12 +233,18 @@ final class MasterArticleWriter
             ];
         }
 
-        $msaOrdinal = (int) (($ordinalResult['data']['maxo'] ?? 0) ?: 0) + 1;
+        $requestedOrdinal = (int) $this->sval($post, 'asset_ordinal');
+        $msaOrdinal = $requestedOrdinal > 0 ? $requestedOrdinal : (int) (($ordinalResult['data']['maxo'] ?? 0) ?: 0) + 1;
         $targetDir = $this->uploadRootForOrdinal($msaOrdinal);
+        $validRemoteFolder = article_media_uses_remote_storage() && $requestedOrdinal > 0
+            && article_media_remote_command('test -d ' . escapeshellarg(article_media_remote_path($requestedOrdinal)));
+        if ($requestedOrdinal <= 0 || (!is_dir($targetDir) && !$validRemoteFolder)) {
+            $errors[] = 'Pilih folder asset VPS yang valid.';
+        }
 
         if ($errors === []) {
             $duplicateCode = $this->exec->executeSelect(
-                'SELECT 1 FROM ms_articles WHERE msa_code = ? LIMIT 1',
+                'SELECT 1 FROM ms_article_head WHERE mah_id = ? LIMIT 1',
                 [$msaCode],
                 'row'
             );
@@ -239,7 +253,7 @@ final class MasterArticleWriter
             }
 
             $duplicateSlug = $this->exec->executeSelect(
-                'SELECT 1 FROM ms_articles WHERE msa_slug = ? LIMIT 1',
+                'SELECT 1 FROM ms_article_head WHERE mah_slug = ? LIMIT 1',
                 [$msaSlug],
                 'row'
             );
@@ -249,6 +263,22 @@ final class MasterArticleWriter
         }
 
         $headerImage = null;
+        $existingHeader = basename($this->sval($post, 'head_header_existing'));
+        $sourceOrdinal = (int) $this->sval($post, 'head_header_source_ordinal');
+        $sourceDir = $this->uploadRootForOrdinal($sourceOrdinal > 0 ? $sourceOrdinal : $msaOrdinal);
+        $sourceFile = $sourceDir . DIRECTORY_SEPARATOR . $existingHeader;
+        if ($existingHeader !== '' && article_media_uses_remote_storage()
+            && article_media_remote_command('test -f ' . escapeshellarg(article_media_remote_path($sourceOrdinal > 0 ? $sourceOrdinal : $msaOrdinal, $existingHeader)))) {
+            $headerImage = ['filename' => $existingHeader, 'alt' => $headerAlt];
+        } elseif ($existingHeader !== '' && is_file($sourceFile)) {
+            $this->ensureDirectory($targetDir);
+            $targetFile = $targetDir . DIRECTORY_SEPARATOR . $existingHeader;
+            if ($sourceFile !== $targetFile && !is_file($targetFile) && !@copy($sourceFile, $targetFile)) {
+                $errors[] = 'Gagal menyalin header image ke folder article.';
+            } else {
+                $headerImage = ['filename' => $existingHeader, 'alt' => $headerAlt];
+            }
+        }
         if (isset($files['head_header_file']) && is_uploaded_file((string) ($files['head_header_file']['tmp_name'] ?? ''))) {
             try {
                 $headerFilename = $this->saveUploadedImage(
@@ -264,11 +294,13 @@ final class MasterArticleWriter
         }
 
         if ($headerImage === null) {
-            $errors[] = 'Header image wajib diupload.';
+            $errors[] = 'Pilih header image dari folder VPS.';
         }
 
         if ($errors !== []) {
-            return ['ok' => false, 'message' => implode(' ', $errors), 'old' => $old];
+            $old['asset_ordinal'] = (string) $requestedOrdinal;
+            $old['head_header_existing'] = $existingHeader;
+            return ['ok' => false, 'message' => implode(' ', $errors), 'old' => $old, 'blocks' => $blocks];
         }
 
         $perBlockImported = [];
@@ -335,203 +367,64 @@ final class MasterArticleWriter
             }
         }
 
-        $needsHeaderBlock = !empty($headerImage['filename']);
         $queries = [];
         $queries[] = [
-            'sql' => 'INSERT INTO ms_articles
-                (msa_code, msa_slug, msa_meta_description, msa_title, msa_subtitle, msa_category,
-                 msa_date, msa_ordinal, msa_path, msa_views, msa_flag, msa_create_date, msa_update_date,
-                 msa_image_header, msa_image_header_alt)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, NOW(), NOW(), ?, ?)',
+            'sql' => 'INSERT INTO ms_article_head
+                (mah_id, mah_slug, mah_title_en, mah_title_id, mah_mag_id, mah_excerpt_en, mah_excerpt_id,
+                 mah_meta_description_en, mah_meta_description_id, mah_image, mah_image_alt_en, mah_image_alt_id,
+                 mah_legacy_ordinal, mah_view_count, mah_status, mah_is_must, mah_publish_date, mah_create_date, mah_update_date)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, \'Y\', \'N\', ?, NOW(), NOW())',
             'params' => [
-                $msaCode,
-                $msaSlug,
-                $msaMetaDescription,
-                $msaTitle,
-                $msaSubtitle,
-                $msaCategory,
-                $msaDate,
-                (string) $msaOrdinal,
-                'articles/' . $msaSlug,
-                $headerImage['filename'] ?? null,
-                $headerImage['alt'] ?? null,
+                $msaCode, $msaSlug, $msaTitle, $msaTitleId !== '' ? $msaTitleId : $msaTitle,
+                ['competition-series' => 'C', 'street-series' => 'S', 'event' => 'E'][$msaCategory], $msaSubtitle, $msaSubtitleId ?: null,
+                $msaMetaDescription, $msaMetaDescriptionId ?: null,
+                $headerImage['filename'], $headerImage['alt'] ?? '', $headerAltId ?: null, (string) $msaOrdinal,
+                $msaDate . ' 00:00:00',
             ],
         ];
 
         foreach ($blocks as $tempId => $block) {
-            if (!is_array($block)) {
-                continue;
-            }
-
+            if (!is_array($block)) continue;
             $type = (string) ($block['type'] ?? '');
             $order = (int) ($block['order'] ?? 0);
-            if ($type === '' || $order <= 0) {
-                continue;
-            }
-
-            $finalOrder = $needsHeaderBlock ? $order + 1 : $order;
-
-            if ($type === 'text') {
-                $raw = $this->sval($block, 'content');
-                $paragraphs = array_values(array_filter(array_map('trim', explode("\n\n", $raw))));
-                $queries[] = [
-                    'sql' => 'INSERT INTO ms_article_blocks
-                        (msab_msa_code, msab_order, msab_type, msab_content, msab_create_date, msab_update_date)
-                        VALUES (?, ?, ?, ?, NOW(), NOW())',
-                    'params' => [
-                        $msaCode,
-                        $finalOrder,
-                        'text',
-                        json_encode($paragraphs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                    ],
-                ];
-                continue;
-            }
-
-            if ($type === 'cta' || $type === 'cta-links') {
-                $content = is_array($block['content'] ?? null) ? $block['content'] : [];
-                $linksIn = is_array($content['links'] ?? null) ? $content['links'] : [];
-                $links = [];
-                foreach ($linksIn as $row) {
-                    if (!is_array($row)) {
-                        continue;
-                    }
-                    $label = trim((string) ($row['label'] ?? ''));
-                    $url = trim((string) ($row['url'] ?? ''));
-                    if ($url !== '') {
-                        $links[] = ['label' => $label, 'url' => $url];
-                    }
-                }
-
-                $queries[] = [
-                    'sql' => 'INSERT INTO ms_article_blocks
-                        (msab_msa_code, msab_order, msab_type, msab_content, msab_create_date, msab_update_date)
-                        VALUES (?, ?, ?, ?, NOW(), NOW())',
-                    'params' => [
-                        $msaCode,
-                        $finalOrder,
-                        $type,
-                        json_encode([
-                            'head' => $this->sval($content, 'head'),
-                            'body' => $this->sval($content, 'body'),
-                            'links' => array_values($links),
-                        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                    ],
-                ];
-                continue;
-            }
-
-            if ($type === 'list') {
-                $content = is_array($block['content'] ?? null) ? $block['content'] : [];
-                $itemsIn = is_array($content['items'] ?? null) ? $content['items'] : [];
-                $items = [];
-                foreach ($itemsIn as $item) {
-                    $value = trim((string) $item);
-                    if ($value !== '') {
-                        $items[] = $value;
-                    }
-                }
-
-                $queries[] = [
-                    'sql' => 'INSERT INTO ms_article_blocks
-                        (msab_msa_code, msab_order, msab_type, msab_content, msab_create_date, msab_update_date)
-                        VALUES (?, ?, ?, ?, NOW(), NOW())',
-                    'params' => [
-                        $msaCode,
-                        $finalOrder,
-                        'list',
-                        json_encode([
-                            'head' => $this->sval($content, 'head'),
-                            'items' => array_values($items),
-                        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                    ],
-                ];
-                continue;
-            }
-
-            if ($type === 'list-grouped') {
-                $content = is_array($block['content'] ?? null) ? $block['content'] : [];
-                $itemsIn = is_array($content['items'] ?? null) ? $content['items'] : [];
-                $items = [];
-                foreach ($itemsIn as $row) {
-                    if (!is_array($row)) {
-                        continue;
-                    }
-                    $title = trim((string) ($row['title'] ?? ''));
-                    $body = trim((string) ($row['body'] ?? ''));
-                    if ($title !== '' || $body !== '') {
-                        $items[] = ['title' => $title, 'body' => $body];
-                    }
-                }
-
-                $queries[] = [
-                    'sql' => 'INSERT INTO ms_article_blocks
-                        (msab_msa_code, msab_order, msab_type, msab_content, msab_create_date, msab_update_date)
-                        VALUES (?, ?, ?, ?, NOW(), NOW())',
-                    'params' => [
-                        $msaCode,
-                        $finalOrder,
-                        'list-grouped',
-                        json_encode([
-                            'head' => $this->sval($content, 'head'),
-                            'items' => array_values($items),
-                        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                    ],
-                ];
-                continue;
-            }
-
-            if ($type === 'image') {
-                $imported = $perBlockImported[(string) $tempId] ?? [];
-                $altsByIndex = [];
-
-                foreach ($post as $key => $value) {
-                    if (!is_string($key)) {
-                        continue;
-                    }
-                    if (preg_match('/^block_' . preg_quote((string) $tempId, '/') . '_img_(\d+)_alt$/', $key, $matches)) {
-                        $altsByIndex[(int) $matches[1]] = trim((string) $value);
-                    }
-                }
-
-                ksort($altsByIndex);
-                $images = [];
-                foreach (array_values($imported) as $index => $filename) {
-                    $images[] = [
-                        'filename' => $filename,
-                        'alt' => $altsByIndex[$index] ?? '',
-                    ];
-                }
-
-                $queries[] = [
-                    'sql' => 'INSERT INTO ms_article_blocks
-                        (msab_msa_code, msab_order, msab_type, msab_images, msab_create_date, msab_update_date)
-                        VALUES (?, ?, ?, ?, NOW(), NOW())',
-                    'params' => [
-                        $msaCode,
-                        $finalOrder,
-                        'image',
-                        json_encode($images, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                    ],
-                ];
-            }
-        }
-
-        if ($needsHeaderBlock) {
+            if ($type === '' || $order <= 0) continue;
             $queries[] = [
-                'sql' => 'INSERT INTO ms_article_blocks
-                    (msab_msa_code, msab_order, msab_type, msab_images, msab_create_date, msab_update_date)
-                    VALUES (?, ?, ?, ?, NOW(), NOW())',
-                'params' => [
-                    $msaCode,
-                    1,
-                    'image',
-                    json_encode([[
-                        'filename' => $headerImage['filename'],
-                        'alt' => $headerImage['alt'] ?? '',
-                    ]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                ],
+                'sql' => 'INSERT INTO ms_article_block_head (mabh_mah_id, mabh_sort_order, mabh_mabt_code, mabh_status, mabh_create_date, mabh_update_date) VALUES (?, ?, ?, \'Y\', NOW(), NOW())',
+                'params' => [$msaCode, $order, $type],
             ];
+            $detailOrder = 1;
+            $imageIndex = 0;
+            foreach (str_split($type) as $part) {
+                if ($part === 'T' || $part === 'H') {
+                    $queries[] = ['sql' => 'INSERT INTO ms_article_block_detail (mabd_mah_id,mabd_mabh_sort,mabd_sort_order,mabd_role,mabd_content_en,mabd_content_id,mabd_create_date,mabd_update_date) VALUES (?,?,?,\'content\',?,?,NOW(),NOW())', 'params' => [$msaCode,$order,$detailOrder++,$this->sval($block,'content'),$this->sval($block,'content_id') ?: null]];
+                } elseif ($part === 'I') {
+                    $filename = basename($this->sval($post, "block_{$tempId}_img_{$imageIndex}_existing"));
+                    if ($filename !== '') $queries[] = ['sql' => 'INSERT INTO ms_article_block_detail (mabd_mah_id,mabd_mabh_sort,mabd_sort_order,mabd_role,mabd_image,mabd_alt_en,mabd_alt_id,mabd_create_date,mabd_update_date) VALUES (?,?,?,\'content\',?,?,?,NOW(),NOW())', 'params' => [$msaCode,$order,$detailOrder++,$filename,$this->sval($post,"block_{$tempId}_img_{$imageIndex}_alt"),$this->sval($post,"block_{$tempId}_img_{$imageIndex}_alt_id") ?: null]];
+                    $imageIndex++;
+                }
+            }
+            $content = is_array($block['content'] ?? null) ? $block['content'] : [];
+            if ($type === 'C') {
+                foreach ([['heading', $this->sval($content, 'head'), $this->sval($content, 'head_id')], ['body', $this->sval($content, 'body'), $this->sval($content, 'body_id')]] as [$role, $value, $valueId]) {
+                    if ($value !== '') $queries[] = ['sql' => 'INSERT INTO ms_article_block_detail (mabd_mah_id,mabd_mabh_sort,mabd_sort_order,mabd_role,mabd_content_en,mabd_content_id,mabd_create_date,mabd_update_date) VALUES (?,?,?,?,?,?,NOW(),NOW())', 'params' => [$msaCode,$order,$detailOrder++,$role,$value,$valueId ?: null]];
+                }
+                foreach ((array) ($content['links'] ?? []) as $link) {
+                    if (!is_array($link) || trim((string) ($link['url'] ?? '')) === '') continue;
+                    $queries[] = ['sql' => 'INSERT INTO ms_article_block_detail (mabd_mah_id,mabd_mabh_sort,mabd_sort_order,mabd_role,mabd_content_en,mabd_content_id,mabd_link_url,mabd_create_date,mabd_update_date) VALUES (?,?,?,\'link\',?,?,?,NOW(),NOW())', 'params' => [$msaCode,$order,$detailOrder++,trim((string) ($link['label'] ?? '')),trim((string) ($link['label_id'] ?? '')) ?: null,trim((string) $link['url'])]];
+                }
+            } elseif ($type === 'L' || $type === 'LG') {
+                $head = $this->sval($content, 'head');
+                if ($head !== '') $queries[] = ['sql' => 'INSERT INTO ms_article_block_detail (mabd_mah_id,mabd_mabh_sort,mabd_sort_order,mabd_role,mabd_content_en,mabd_create_date,mabd_update_date) VALUES (?,?,?,\'heading\',?,NOW(),NOW())', 'params' => [$msaCode,$order,$detailOrder++,$head]];
+                foreach ((array) ($content['items'] ?? []) as $groupOrder => $item) {
+                    if ($type === 'LG' && is_array($item)) {
+                        foreach ([['item_title', trim((string) ($item['title'] ?? ''))], ['item_body', trim((string) ($item['body'] ?? ''))]] as [$role, $value]) {
+                            if ($value !== '') $queries[] = ['sql' => 'INSERT INTO ms_article_block_detail (mabd_mah_id,mabd_mabh_sort,mabd_sort_order,mabd_role,mabd_group_order,mabd_content_en,mabd_create_date,mabd_update_date) VALUES (?,?,?,?,?,?,NOW(),NOW())', 'params' => [$msaCode,$order,$detailOrder++,$role,$groupOrder + 1,$value]];
+                        }
+                    } elseif (trim((string) $item) !== '') {
+                        $queries[] = ['sql' => 'INSERT INTO ms_article_block_detail (mabd_mah_id,mabd_mabh_sort,mabd_sort_order,mabd_role,mabd_content_en,mabd_create_date,mabd_update_date) VALUES (?,?,?,\'item\',?,NOW(),NOW())', 'params' => [$msaCode,$order,$detailOrder++,trim((string) $item)]];
+                    }
+                }
+            }
         }
 
         $transaction = $this->exec->executeTransaction($queries);
@@ -562,18 +455,27 @@ final class MasterArticleWriter
 
     public function updateFromPost(string $msaCode, array $post, array $files): array
     {
+        return $this->updateActiveArticle($msaCode, $post);
+    }
+
+    private function updateActiveArticle(string $msaCode, array $post): array
+    {
         $current = $this->getByCode($msaCode);
         if ($current === null) {
             return ['ok' => false, 'errors' => ['Article tidak ditemukan.']];
         }
 
         $title = $this->sval($post, 'msa_title');
+        $titleId = $this->sval($post, 'msa_title_id');
         $subtitle = $this->sval($post, 'msa_subtitle');
+        $subtitleId = $this->sval($post, 'msa_subtitle_id');
         $slug = strtolower($this->sval($post, 'msa_slug'));
         $category = $this->sval($post, 'msa_category');
         $date = $this->sval($post, 'msa_date', date('Y-m-d'));
         $metaDescription = $this->sval($post, 'msa_meta_description');
+        $metaDescriptionId = $this->sval($post, 'msa_meta_description_id');
         $headerAlt = $this->sval($post, 'head_header_alt');
+        $headerAltId = $this->sval($post, 'head_header_alt_id');
 
         if ($slug !== '') {
             $slug = $this->slugify($slug);
@@ -598,7 +500,7 @@ final class MasterArticleWriter
 
         if ($errors === []) {
             $duplicate = $this->exec->executeSelect(
-                'SELECT 1 FROM ms_articles WHERE msa_slug = ? AND msa_code <> ? LIMIT 1',
+                'SELECT 1 FROM ms_article_head WHERE mah_slug = ? AND mah_id <> ? LIMIT 1',
                 [$slug, $msaCode],
                 'row'
             );
@@ -607,246 +509,55 @@ final class MasterArticleWriter
             }
         }
 
-        $headerFilename = null;
-        if (isset($files['head_header_file']) && is_uploaded_file((string) ($files['head_header_file']['tmp_name'] ?? ''))) {
-            try {
-                $headerFilename = $this->saveUploadedImage(
-                    (string) $files['head_header_file']['tmp_name'],
-                    (string) $files['head_header_file']['name'],
-                    $this->uploadRootForOrdinal((int) ($current['msa_ordinal'] ?? 0)),
-                    'header'
-                );
-            } catch (RuntimeException $exception) {
-                $errors[] = $exception->getMessage();
-            }
-        }
-
         if ($errors !== []) {
             return ['ok' => false, 'errors' => $errors];
         }
-
-        $sql = 'UPDATE ms_articles
-            SET msa_slug = ?,
-                msa_meta_description = ?,
-                msa_title = ?,
-                msa_subtitle = ?,
-                msa_category = ?,
-                msa_date = ?,
-                msa_image_header_alt = ?,
-                msa_update_date = NOW()';
-        $params = [$slug, $metaDescription, $title, $subtitle, $category, $date, $headerAlt];
-
-        if ($headerFilename !== null) {
-            $sql .= ', msa_image_header = ?';
-            $params[] = $headerFilename;
-        }
-
-        $sql .= ' WHERE msa_code = ? LIMIT 1';
-        $params[] = $msaCode;
-
+        $group = ['street-series' => 'S', 'competition-series' => 'C', 'event' => 'E'][$category];
+        $headerFilename = basename($this->sval($post, 'head_header_existing', (string) ($current['msa_image_header'] ?? '')));
+        if ($headerFilename === '') $headerFilename = (string) ($current['msa_image_header'] ?? '');
         $queries = [
-            ['sql' => $sql, 'params' => $params],
+            ['sql' => 'UPDATE ms_article_head SET mah_slug=?, mah_title_en=?, mah_title_id=?, mah_mag_id=?, mah_excerpt_en=?, mah_excerpt_id=?, mah_meta_description_en=?, mah_meta_description_id=?, mah_image=?, mah_image_alt_en=?, mah_image_alt_id=?, mah_publish_date=?, mah_update_date=NOW() WHERE mah_id=? LIMIT 1', 'params' => [$slug,$title,$titleId !== '' ? $titleId : $title,$group,$subtitle,$subtitleId ?: null,$metaDescription,$metaDescriptionId ?: null,$headerFilename,$headerAlt,$headerAltId ?: null,$date . ' 00:00:00',$msaCode]],
+            ['sql' => 'DELETE FROM ms_article_block_detail WHERE mabd_mah_id=?', 'params' => [$msaCode]],
+            ['sql' => 'DELETE FROM ms_article_block_head WHERE mabh_mah_id=?', 'params' => [$msaCode]],
         ];
-
         $postedBlocks = is_array($post['blocks'] ?? null) ? $post['blocks'] : [];
-        $existingBlocks = $this->getBlocksByCode($msaCode);
-        $existingById = [];
-        foreach ($existingBlocks as $block) {
-            $existingById[(string) ($block['msab_id'] ?? '')] = $block;
-        }
-
-        $postedIds = [];
-        $imageBlocks = [];
-
         foreach ($postedBlocks as $blockId => $block) {
-            $blockId = (string) $blockId;
-            $postedIds[$blockId] = true;
-            if (!is_array($block)) {
-                continue;
-            }
-
-            $type = (string) ($block['type'] ?? '');
+            if (!is_array($block)) continue;
+            $type = strtoupper((string) ($block['type'] ?? ''));
             $order = (int) ($block['order'] ?? 0);
-            if ($type === '' || $order <= 0) {
-                continue;
-            }
-
-            if ($type === 'image') {
-                $imageBlocks[$blockId] = $block;
-                continue;
-            }
-
-            if ($type === 'text') {
-                $contentJson = json_encode(
-                    array_values(array_filter(array_map('trim', explode("\n\n", $this->sval($block, 'content'))))),
-                    JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
-                );
-            } elseif ($type === 'cta' || $type === 'cta-links') {
-                $content = is_array($block['content'] ?? null) ? $block['content'] : [];
-                $linksIn = is_array($content['links'] ?? null) ? $content['links'] : [];
-                $links = [];
-                foreach ($linksIn as $row) {
-                    if (!is_array($row)) {
-                        continue;
-                    }
-                    $label = trim((string) ($row['label'] ?? ''));
-                    $url = trim((string) ($row['url'] ?? ''));
-                    if ($url !== '') {
-                        $links[] = ['label' => $label, 'url' => $url];
-                    }
+            if ($type === '' || $order < 1) continue;
+            $queries[] = ['sql' => 'INSERT INTO ms_article_block_head (mabh_mah_id,mabh_sort_order,mabh_mabt_code,mabh_status,mabh_create_date,mabh_update_date) VALUES (?,?,?,\'Y\',NOW(),NOW())', 'params' => [$msaCode,$order,$type]];
+            $detailOrder = 1; $imageIndex = 0;
+            foreach (str_split($type) as $part) {
+                if ($part === 'T' || $part === 'H') {
+                    $queries[] = ['sql' => 'INSERT INTO ms_article_block_detail (mabd_mah_id,mabd_mabh_sort,mabd_sort_order,mabd_role,mabd_content_en,mabd_content_id,mabd_create_date,mabd_update_date) VALUES (?,?,?,\'content\',?,?,NOW(),NOW())', 'params' => [$msaCode,$order,$detailOrder++,$this->sval($block,'content'),$this->sval($block,'content_id') ?: null]];
+                } elseif ($part === 'I') {
+                    $filename = basename($this->sval($post,"block_{$blockId}_img_{$imageIndex}_existing"));
+                    if ($filename !== '') $queries[] = ['sql' => 'INSERT INTO ms_article_block_detail (mabd_mah_id,mabd_mabh_sort,mabd_sort_order,mabd_role,mabd_image,mabd_alt_en,mabd_alt_id,mabd_create_date,mabd_update_date) VALUES (?,?,?,\'content\',?,?,?,NOW(),NOW())', 'params' => [$msaCode,$order,$detailOrder++,$filename,$this->sval($post,"block_{$blockId}_img_{$imageIndex}_alt"),$this->sval($post,"block_{$blockId}_img_{$imageIndex}_alt_id") ?: null]];
+                    $imageIndex++;
                 }
-                $contentJson = json_encode([
-                    'head' => $this->sval($content, 'head'),
-                    'body' => $this->sval($content, 'body'),
-                    'links' => array_values($links),
-                ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-            } elseif ($type === 'list') {
-                $content = is_array($block['content'] ?? null) ? $block['content'] : [];
-                $items = [];
-                foreach ((array) ($content['items'] ?? []) as $item) {
-                    $value = trim((string) $item);
-                    if ($value !== '') {
-                        $items[] = $value;
+            }
+            $content = is_array($block['content'] ?? null) ? $block['content'] : [];
+            if ($type === 'C') {
+                foreach ([['heading', $this->sval($content, 'head'), $this->sval($content, 'head_id')], ['body', $this->sval($content, 'body'), $this->sval($content, 'body_id')]] as [$role, $value, $valueId]) {
+                    if ($value !== '') $queries[] = ['sql' => 'INSERT INTO ms_article_block_detail (mabd_mah_id,mabd_mabh_sort,mabd_sort_order,mabd_role,mabd_content_en,mabd_content_id,mabd_create_date,mabd_update_date) VALUES (?,?,?,?,?,?,NOW(),NOW())', 'params' => [$msaCode,$order,$detailOrder++,$role,$value,$valueId ?: null]];
+                }
+                foreach ((array) ($content['links'] ?? []) as $link) {
+                    if (!is_array($link) || trim((string) ($link['url'] ?? '')) === '') continue;
+                    $queries[] = ['sql' => 'INSERT INTO ms_article_block_detail (mabd_mah_id,mabd_mabh_sort,mabd_sort_order,mabd_role,mabd_content_en,mabd_content_id,mabd_link_url,mabd_create_date,mabd_update_date) VALUES (?,?,?,\'link\',?,?,?,NOW(),NOW())', 'params' => [$msaCode,$order,$detailOrder++,trim((string) ($link['label'] ?? '')),trim((string) ($link['label_id'] ?? '')) ?: null,trim((string) $link['url'])]];
+                }
+            } elseif ($type === 'L' || $type === 'LG') {
+                $head = $this->sval($content, 'head');
+                if ($head !== '') $queries[] = ['sql' => 'INSERT INTO ms_article_block_detail (mabd_mah_id,mabd_mabh_sort,mabd_sort_order,mabd_role,mabd_content_en,mabd_create_date,mabd_update_date) VALUES (?,?,?,\'heading\',?,NOW(),NOW())', 'params' => [$msaCode,$order,$detailOrder++,$head]];
+                foreach ((array) ($content['items'] ?? []) as $groupOrder => $item) {
+                    if ($type === 'LG' && is_array($item)) {
+                        foreach ([['item_title', trim((string) ($item['title'] ?? ''))], ['item_body', trim((string) ($item['body'] ?? ''))]] as [$role, $value]) {
+                            if ($value !== '') $queries[] = ['sql' => 'INSERT INTO ms_article_block_detail (mabd_mah_id,mabd_mabh_sort,mabd_sort_order,mabd_role,mabd_group_order,mabd_content_en,mabd_create_date,mabd_update_date) VALUES (?,?,?,?,?,?,NOW(),NOW())', 'params' => [$msaCode,$order,$detailOrder++,$role,$groupOrder + 1,$value]];
+                        }
+                    } elseif (trim((string) $item) !== '') {
+                        $queries[] = ['sql' => 'INSERT INTO ms_article_block_detail (mabd_mah_id,mabd_mabh_sort,mabd_sort_order,mabd_role,mabd_content_en,mabd_create_date,mabd_update_date) VALUES (?,?,?,\'item\',?,NOW(),NOW())', 'params' => [$msaCode,$order,$detailOrder++,trim((string) $item)]];
                     }
                 }
-                $contentJson = json_encode([
-                    'head' => $this->sval($content, 'head'),
-                    'items' => array_values($items),
-                ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-            } elseif ($type === 'list-grouped') {
-                $content = is_array($block['content'] ?? null) ? $block['content'] : [];
-                $items = [];
-                foreach ((array) ($content['items'] ?? []) as $row) {
-                    if (!is_array($row)) {
-                        continue;
-                    }
-                    $itemTitle = trim((string) ($row['title'] ?? ''));
-                    $itemBody = trim((string) ($row['body'] ?? ''));
-                    if ($itemTitle !== '' || $itemBody !== '') {
-                        $items[] = ['title' => $itemTitle, 'body' => $itemBody];
-                    }
-                }
-                $contentJson = json_encode([
-                    'head' => $this->sval($content, 'head'),
-                    'items' => array_values($items),
-                ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-            } else {
-                continue;
-            }
-
-            if (isset($existingById[$blockId])) {
-                $queries[] = [
-                    'sql' => 'UPDATE ms_article_blocks
-                        SET msab_order = ?, msab_type = ?, msab_content = ?, msab_update_date = NOW()
-                        WHERE msab_id = ? AND msab_msa_code = ? LIMIT 1',
-                    'params' => [$order, $type, $contentJson, $blockId, $msaCode],
-                ];
-            } else {
-                $queries[] = [
-                    'sql' => 'INSERT INTO ms_article_blocks
-                        (msab_msa_code, msab_order, msab_type, msab_content, msab_create_date, msab_update_date)
-                        VALUES (?, ?, ?, ?, NOW(), NOW())',
-                    'params' => [$msaCode, $order, $type, $contentJson],
-                ];
-            }
-        }
-
-        if ($postedBlocks !== []) {
-            foreach ($existingById as $blockId => $existingBlock) {
-                if (!isset($postedIds[$blockId])) {
-                    $queries[] = [
-                        'sql' => 'DELETE FROM ms_article_blocks WHERE msab_id = ? AND msab_msa_code = ? LIMIT 1',
-                        'params' => [$blockId, $msaCode],
-                    ];
-                }
-            }
-        }
-
-        $targetDir = $this->uploadRootForOrdinal((int) ($current['msa_ordinal'] ?? 0));
-        foreach ($imageBlocks as $blockId => $block) {
-            $order = (int) ($block['order'] ?? 0);
-            if ($order <= 0) {
-                $order = 1;
-            }
-
-            $bag = $files['files_block_' . $blockId] ?? null;
-            $indices = [];
-
-            foreach ($post as $key => $value) {
-                if (!is_string($key)) {
-                    continue;
-                }
-                if (preg_match('/^block_' . preg_quote($blockId, '/') . '_img_(\d+)_(alt|existing)$/', $key, $matches)) {
-                    $indices[(int) $matches[1]] = true;
-                }
-            }
-
-            if (is_array($bag['name'] ?? null)) {
-                $count = count($bag['name']);
-                for ($i = 0; $i < $count; $i++) {
-                    $indices[$i] = true;
-                }
-            }
-
-            ksort($indices);
-            $images = [];
-
-            foreach (array_keys($indices) as $index) {
-                $alt = trim((string) ($post['block_' . $blockId . '_img_' . $index . '_alt'] ?? ''));
-                $existing = trim((string) ($post['block_' . $blockId . '_img_' . $index . '_existing'] ?? ''));
-                $filename = '';
-
-                $hasUpload = is_array($bag)
-                    && (($bag['error'][$index] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK)
-                    && !empty($bag['tmp_name'][$index]);
-
-                if ($hasUpload) {
-                    try {
-                        $filename = $this->saveUploadedImage(
-                            (string) $bag['tmp_name'][$index],
-                            (string) $bag['name'][$index],
-                            $targetDir,
-                            'body'
-                        );
-                    } catch (RuntimeException) {
-                        $filename = '';
-                    }
-                }
-
-                if ($filename === '') {
-                    $filename = $existing;
-                }
-
-                if ($filename !== '') {
-                    $images[] = ['filename' => $filename, 'alt' => $alt];
-                }
-            }
-
-            if (isset($existingById[$blockId])) {
-                $queries[] = [
-                    'sql' => 'UPDATE ms_article_blocks
-                        SET msab_order = ?, msab_type = ?, msab_images = ?, msab_update_date = NOW()
-                        WHERE msab_id = ? AND msab_msa_code = ? LIMIT 1',
-                    'params' => [
-                        $order,
-                        'image',
-                        json_encode($images, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                        $blockId,
-                        $msaCode,
-                    ],
-                ];
-            } elseif ($images !== []) {
-                $queries[] = [
-                    'sql' => 'INSERT INTO ms_article_blocks
-                        (msab_msa_code, msab_order, msab_type, msab_images, msab_create_date, msab_update_date)
-                        VALUES (?, ?, ?, ?, NOW(), NOW())',
-                    'params' => [
-                        $msaCode,
-                        $order,
-                        'image',
-                        json_encode($images, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                    ],
-                ];
             }
         }
 
@@ -872,7 +583,13 @@ final class MasterArticleWriter
     public function getByCode(string $code): ?array
     {
         $result = $this->exec->executeSelect(
-            'SELECT * FROM ms_articles WHERE msa_code = ? LIMIT 1',
+            "SELECT mah_id AS msa_code, mah_title_en AS msa_title, CASE WHEN mah_title_id = mah_title_en THEN '' ELSE mah_title_id END AS msa_title_id, mah_excerpt_en AS msa_subtitle, mah_excerpt_id AS msa_subtitle_id,
+                    mah_slug AS msa_slug,
+                    CASE mah_mag_id WHEN 'S' THEN 'street-series' WHEN 'C' THEN 'competition-series' WHEN 'E' THEN 'event' END AS msa_category,
+                    DATE(mah_publish_date) AS msa_date, mah_meta_description_en AS msa_meta_description, mah_meta_description_id AS msa_meta_description_id,
+                    mah_legacy_ordinal AS msa_ordinal, mah_image AS msa_image_header,
+                    mah_image_alt_en AS msa_image_header_alt, mah_image_alt_id AS msa_image_header_alt_id
+               FROM ms_article_head WHERE mah_id = ? LIMIT 1",
             [$code],
             'row'
         );
@@ -883,12 +600,22 @@ final class MasterArticleWriter
     public function getBlocksByCode(string $code): array
     {
         $result = $this->exec->executeSelect(
-            'SELECT * FROM ms_article_blocks WHERE msab_msa_code = ? ORDER BY CAST(msab_order AS UNSIGNED) ASC, msab_id ASC',
+            'SELECT h.mabh_sort_order, h.mabh_mabt_code, d.*
+               FROM ms_article_block_head h
+               LEFT JOIN ms_article_block_detail d ON d.mabd_mah_id = h.mabh_mah_id AND d.mabd_mabh_sort = h.mabh_sort_order
+              WHERE h.mabh_mah_id = ? ORDER BY h.mabh_sort_order, d.mabd_sort_order',
             [$code],
             'all'
         );
-
-        return is_array($result['data'] ?? null) ? $result['data'] : [];
+        $rows = is_array($result['data'] ?? null) ? $result['data'] : [];
+        $blocks = [];
+        foreach ($rows as $row) {
+            $order = (int) ($row['mabh_sort_order'] ?? 0);
+            $type = (string) ($row['mabh_mabt_code'] ?? '');
+            $blocks[$order] ??= ['msab_id' => 'block-' . $order, 'msab_order' => $order, 'msab_type' => $type, 'details' => []];
+            if (($row['mabd_sort_order'] ?? null) !== null) $blocks[$order]['details'][] = $row;
+        }
+        return array_values($blocks);
     }
 
     public function toOldArray(array $row): array
@@ -897,14 +624,19 @@ final class MasterArticleWriter
             'id' => (string) ($row['id'] ?? ''),
             'msa_code' => (string) ($row['msa_code'] ?? ''),
             'msa_title' => (string) ($row['msa_title'] ?? ''),
+            'msa_title_id' => (string) ($row['msa_title_id'] ?? ''),
             'msa_subtitle' => (string) ($row['msa_subtitle'] ?? ''),
+            'msa_subtitle_id' => (string) ($row['msa_subtitle_id'] ?? ''),
             'msa_slug' => (string) ($row['msa_slug'] ?? ''),
             'msa_category' => (string) ($row['msa_category'] ?? ''),
             'msa_date' => (string) ($row['msa_date'] ?? date('Y-m-d')),
             'msa_meta_description' => (string) ($row['msa_meta_description'] ?? ''),
+            'msa_meta_description_id' => (string) ($row['msa_meta_description_id'] ?? ''),
+            'asset_ordinal' => (string) ($row['msa_ordinal'] ?? ''),
+            'head_header_existing' => (string) ($row['msa_image_header'] ?? ''),
             'head_header_alt' => (string) ($row['msa_image_header_alt'] ?? ''),
+            'head_header_alt_id' => (string) ($row['msa_image_header_alt_id'] ?? ''),
             'head_header_url' => article_media_public_url((int) ($row['msa_ordinal'] ?? 0), (string) ($row['msa_image_header'] ?? '')),
         ];
     }
 }
-

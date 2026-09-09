@@ -1,20 +1,66 @@
 document.addEventListener('DOMContentLoaded', () => {
+    const escapeHtml = value => String(value).replace(/[&<>'"]/g, character => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'}[character]));
     const form = document.querySelector('[data-master-article-form]');
     const detailBlocks = document.getElementById('detail-blocks');
     const codeInput = document.getElementById('msa_code');
     const categoryInput = document.getElementById('msa_category');
     const titleInput = document.getElementById('msa_title');
+    const headerAssetSelect = document.getElementById('head_header_existing');
     const slugInput = document.getElementById('msa_slug');
     const headerFileInput = document.getElementById('head_header_file');
     const headerPreview = document.getElementById('head_header_preview');
     const headerPreviewWrap = document.getElementById('head_header_preview_wrap');
     const headerClearButton = document.getElementById('head_header_clear');
+    const assetFolderButton = document.getElementById('article_asset_folder_button');
+    let activeImageRow = null;
 
     const categoryPrefixes = {
         'street-series': 'SS',
         'competition-series': 'CS',
         'event': 'EV',
     };
+
+    function setArticleFieldsEnabled(enabled) {
+        if (!form) return;
+        form.querySelectorAll('input, select, textarea, button').forEach(control => {
+            if (control === assetFolderButton || control.name === 'csrf_token' || control.name === 'asset_ordinal') return;
+            control.disabled = !enabled;
+        });
+        form.classList.toggle('article-editor-form--locked', !enabled);
+    }
+
+    if (assetFolderButton) {
+        const hiddenOrdinal = form?.querySelector('input[name="asset_ordinal"]');
+        const folderLabel = assetFolderButton.querySelector('[data-asset-folder-label]');
+        const folderList = document.querySelector('[data-folder-picker-list]');
+        const chooseFolderButton = document.querySelector('[data-folder-picker-choose]');
+        let pendingFolder = null;
+        setArticleFieldsEnabled((hiddenOrdinal?.value || '') !== '');
+        folderList?.addEventListener('click', event => {
+            const choice = event.target.closest('[data-folder-picker-ordinal]');
+            if (!choice) return;
+            folderList.querySelectorAll('[data-folder-picker-ordinal]').forEach(item => item.classList.remove('active'));
+            choice.classList.add('active');
+            pendingFolder = {ordinal: choice.dataset.folderPickerOrdinal, article: choice.dataset.folderPickerArticle};
+            chooseFolderButton.disabled = false;
+        });
+        chooseFolderButton?.addEventListener('click', () => {
+            if (!pendingFolder) return;
+            const ordinal = pendingFolder.ordinal;
+            const hiddenOrdinal = form?.querySelector('input[name="asset_ordinal"]');
+            if (hiddenOrdinal) hiddenOrdinal.value = ordinal;
+            window.BRIX_SELECTED_ASSET_ORDINAL = ordinal;
+            if (folderLabel) folderLabel.textContent = `Ordinal ${ordinal} · ${pendingFolder.article}`;
+            setArticleFieldsEnabled(ordinal !== '');
+            if (headerAssetSelect) headerAssetSelect.value = '';
+            const headerSource = document.getElementById('head_header_source_ordinal');
+            if (headerSource) headerSource.value = ordinal;
+            const selectedLabel = document.querySelector('[data-header-asset-label]');
+            if (selectedLabel) selectedLabel.textContent = 'Browse VPS assets';
+            if (headerPreview) updatePreviewImage(headerPreview, '');
+            if (headerPreviewWrap) headerPreviewWrap.style.display = 'none';
+        });
+    }
 
     function slugify(value) {
         return value
@@ -94,6 +140,51 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    function prepareBlockOrdering(block) {
+        if (!(block instanceof HTMLElement) || block.dataset.orderReady === 'true') return;
+        const header = block.querySelector('.article-block-header');
+        const title = header?.querySelector('.article-block-title');
+        if (!header || !title) return;
+
+        const titleWrap = document.createElement('div');
+        titleWrap.className = 'article-block-heading';
+        title.parentNode.insertBefore(titleWrap, title);
+        const controls = document.createElement('div');
+        controls.className = 'article-block-order-controls';
+        controls.innerHTML = '<button type="button" class="article-block-order-button" data-block-order="up" aria-label="Move block up" title="Move block up">↑</button><button type="button" class="article-block-order-button" data-block-order="down" aria-label="Move block down" title="Move block down">↓</button>';
+        titleWrap.append(controls, title);
+        block.dataset.orderReady = 'true';
+
+        controls.addEventListener('click', event => {
+            const button = event.target.closest('[data-block-order]');
+            if (!button) return;
+            if (button.dataset.blockOrder === 'up' && block.previousElementSibling) {
+                detailBlocks.insertBefore(block, block.previousElementSibling);
+            } else if (button.dataset.blockOrder === 'down' && block.nextElementSibling) {
+                detailBlocks.insertBefore(block.nextElementSibling, block);
+            }
+            reindexOrders();
+            updateBlockOrderButtons();
+            button.focus();
+        });
+    }
+
+    function updateBlockOrderButtons() {
+        if (!detailBlocks) return;
+        const blocks = [...detailBlocks.querySelectorAll('.article-block')];
+        blocks.forEach((block, index) => {
+            const up = block.querySelector('[data-block-order="up"]');
+            const down = block.querySelector('[data-block-order="down"]');
+            if (up) up.disabled = index === 0;
+            if (down) down.disabled = index === blocks.length - 1;
+        });
+    }
+
+    if (detailBlocks) {
+        detailBlocks.querySelectorAll('.article-block').forEach(prepareBlockOrdering);
+        updateBlockOrderButtons();
+    }
+
     function reindexImageRows(blockId) {
         const container = document.querySelector(`.article-image-rows[data-blockid='${blockId}']`);
         if (!container) {
@@ -106,6 +197,11 @@ document.addEventListener('DOMContentLoaded', () => {
             const altInput = row.querySelector('[data-role="img-alt"]');
             if (altInput) {
                 altInput.name = `block_${blockId}_img_${index}_alt`;
+            }
+
+            const altIdInput = row.querySelector('[data-role="img-alt-id"]');
+            if (altIdInput) {
+                altIdInput.name = `block_${blockId}_img_${index}_alt_id`;
             }
 
             const existingInput = row.querySelector('[data-role="img-existing"]');
@@ -138,29 +234,51 @@ document.addEventListener('DOMContentLoaded', () => {
         previewNode.onload = () => URL.revokeObjectURL(objectUrl);
     }
 
-    function buildImageRow(blockId, index, existingUrl = '', existingFilename = '', existingAlt = '') {
+    function buildImageRow(blockId, index, existingUrl = '', existingFilename = '', existingAlt = '', existingAltId = '') {
+        const altTabId = `image-alt-${String(blockId).replace(/[^a-zA-Z0-9_-]/g, '-')}-${index}`;
         return `
             <div class="article-image-row" data-index="${index}">
                 <div>
-                    <label class="form-label">Upload Image</label>
-                    <input class="form-control" type="file" name="files_block_${blockId}[]" accept=".jpg,.jpeg,.png,.webp,.gif,image/*">
-                    <input type="hidden" data-role="img-existing" name="block_${blockId}_img_${index}_existing" value="${existingFilename}">
-                    <img class="article-preview-image" alt="Body image preview" ${existingUrl ? `src="${existingUrl}" style="display:block"` : ''}>
+                    <label class="form-label">Image Asset</label>
+                    <input type="hidden" data-role="img-existing" name="block_${blockId}_img_${index}_existing" value="${escapeHtml(existingFilename)}">
+                    <button class="btn btn-outline-primary w-100 justify-content-start" type="button" data-action="choose-image" data-bs-toggle="modal" data-bs-target="#header-asset-browser"><span data-image-asset-label>${escapeHtml(existingFilename || 'Choose from VPS assets')}</span></button>
+                    <img class="article-preview-image mt-3" alt="Body image preview" ${existingUrl ? `src="${escapeHtml(existingUrl)}" style="display:block"` : ''}>
                 </div>
-                <div class="article-inline-grid">
-                    <div>
-                        <label class="form-label">ALT Text</label>
-                        <input class="form-control" data-role="img-alt" name="block_${blockId}_img_${index}_alt" value="${existingAlt}" placeholder="Describe the image">
+                <div class="article-language-tabs article-alt-tabs">
+                    <ul class="nav nav-tabs" role="tablist">
+                        <li class="nav-item" role="presentation"><button class="nav-link active" type="button" data-bs-toggle="tab" data-bs-target="#${altTabId}-en" role="tab" aria-selected="true">ALT English</button></li>
+                        <li class="nav-item" role="presentation"><button class="nav-link" type="button" data-bs-toggle="tab" data-bs-target="#${altTabId}-id" role="tab" aria-selected="false">ALT Indonesia</button></li>
+                    </ul>
+                    <div class="tab-content">
+                    <div class="tab-pane active show" id="${altTabId}-en" role="tabpanel">
+                        <label class="form-label">ALT Text (English)</label>
+                        <input class="form-control" data-role="img-alt" name="block_${blockId}_img_${index}_alt" value="${escapeHtml(existingAlt)}" placeholder="Describe the image">
+                    </div>
+                    <div class="tab-pane" id="${altTabId}-id" role="tabpanel">
+                        <label class="form-label">ALT Text (Indonesia)</label>
+                        <input class="form-control" data-role="img-alt-id" name="block_${blockId}_img_${index}_alt_id" value="${escapeHtml(existingAltId)}" placeholder="Optional; English is used when empty">
+                    </div>
                     </div>
                 </div>
                 <div class="article-image-actions">
-                    <button type="button" class="btn btn-outline-secondary btn-sm" data-action="move-up">Move Up</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm" data-action="move-down">Move Down</button>
-                    <button type="button" class="btn btn-outline-danger btn-sm" data-action="remove-row">Remove Row</button>
                     <button type="button" class="btn btn-outline-warning btn-sm" data-action="clear-file">Clear Selection</button>
                 </div>
             </div>
         `;
+    }
+
+    function buildTextFields(id, label = 'Text') {
+        const tabId = `text-language-${String(id).replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+        return `<div class="article-language-tabs">
+            <ul class="nav nav-tabs" role="tablist">
+                <li class="nav-item" role="presentation"><button class="nav-link active" type="button" data-bs-toggle="tab" data-bs-target="#${tabId}-en" role="tab" aria-selected="true">English</button></li>
+                <li class="nav-item" role="presentation"><button class="nav-link" type="button" data-bs-toggle="tab" data-bs-target="#${tabId}-id" role="tab" aria-selected="false">Indonesia</button></li>
+            </ul>
+            <div class="tab-content">
+                <div class="tab-pane active show" id="${tabId}-en" role="tabpanel"><label class="form-label">${label} (English)</label><textarea class="form-control" name="blocks[${id}][content]" rows="7"></textarea></div>
+                <div class="tab-pane" id="${tabId}-id" role="tabpanel"><label class="form-label">${label} (Indonesia)</label><textarea class="form-control" name="blocks[${id}][content_id]" rows="7" placeholder="Optional; English is used when empty"></textarea></div>
+            </div>
+        </div>`;
     }
 
     function renderBlock(type, id, order) {
@@ -169,41 +287,39 @@ document.addEventListener('DOMContentLoaded', () => {
             <input type="hidden" name="blocks[${id}][order]" value="${order}">
         `;
 
-        if (type === 'text') {
+        if (type === 'T' || type === 'H') {
             return `
                 ${hiddenFields}
                 <div class="article-block-header">
-                    <h3 class="article-block-title">Paragraph Block</h3>
+                    <h3 class="article-block-title">${type === 'H' ? 'Heading' : 'Text'} Block</h3>
                     <button type="button" class="btn btn-outline-danger btn-sm" data-action="remove-block">Delete Block</button>
                 </div>
                 <div class="article-block-body">
-                    <div>
-                        <label class="form-label">Content</label>
-                        <textarea class="form-control" name="blocks[${id}][content]" rows="7" placeholder="Use one blank line between paragraphs."></textarea>
-                    </div>
+                    ${buildTextFields(id, type === 'H' ? 'Heading' : 'Content')}
                 </div>
             `;
         }
 
-        if (type === 'image') {
+        if (/^(I|II|IIII|IT|IIT|TI|TII)$/.test(type)) {
+            const imageCount = (type.match(/I/g) || []).length;
+            const images = Array.from({length: imageCount}, (_, index) => buildImageRow(id, index)).join('');
+            const textFields = type.includes('T') ? buildTextFields(id) : '';
+            const imageRows = `<div class="article-image-rows article-image-rows--${imageCount}" data-blockid="${id}">${images}</div>`;
+            const body = type.startsWith('T') ? `${textFields}${imageRows}` : `${imageRows}${textFields}`;
             return `
                 ${hiddenFields}
                 <div class="article-block-header">
-                    <h3 class="article-block-title">Image Block</h3>
+                    <h3 class="article-block-title">${type} · ${type === 'IIII' ? 'Image Grid 4' : type.replaceAll('I', 'Image ').replace('T', 'Text')}</h3>
                     <button type="button" class="btn btn-outline-danger btn-sm" data-action="remove-block">Delete Block</button>
                 </div>
                 <div class="article-block-body">
-                    <div class="article-image-rows" data-blockid="${id}">
-                        ${buildImageRow(id, 0)}
-                    </div>
-                    <div>
-                        <button type="button" class="btn btn-outline-primary btn-sm" data-action="add-image-row" data-blockid="${id}">Add Image</button>
-                    </div>
+                    ${body}
                 </div>
             `;
         }
 
-        if (type === 'cta') {
+        if (type === 'C') {
+            const ctaTabId = `cta-language-${String(id).replace(/[^a-zA-Z0-9_-]/g, '-')}`;
             return `
                 ${hiddenFields}
                 <div class="article-block-header">
@@ -211,13 +327,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     <button type="button" class="btn btn-outline-danger btn-sm" data-action="remove-block">Delete Block</button>
                 </div>
                 <div class="article-block-body">
-                    <div>
-                        <label class="form-label">CTA Head</label>
-                        <input class="form-control" name="blocks[${id}][content][head]" placeholder="Short CTA title">
-                    </div>
-                    <div>
-                        <label class="form-label">CTA Body</label>
-                        <textarea class="form-control" name="blocks[${id}][content][body]" rows="4" placeholder="CTA copy"></textarea>
+                    <div class="article-language-tabs">
+                        <ul class="nav nav-tabs"><li class="nav-item"><button class="nav-link active" type="button" data-bs-toggle="tab" data-bs-target="#${ctaTabId}-en">English</button></li><li class="nav-item"><button class="nav-link" type="button" data-bs-toggle="tab" data-bs-target="#${ctaTabId}-id">Indonesia</button></li></ul>
+                        <div class="tab-content">
+                            <div class="tab-pane active show" id="${ctaTabId}-en"><div class="article-block-body"><div><label class="form-label">Heading (English)</label><input class="form-control" name="blocks[${id}][content][head]" placeholder="Short CTA title"></div><div><label class="form-label">Body (English)</label><textarea class="form-control" name="blocks[${id}][content][body]" rows="4" placeholder="CTA copy"></textarea></div></div></div>
+                            <div class="tab-pane" id="${ctaTabId}-id"><div class="article-block-body"><div><label class="form-label">Heading (Indonesia)</label><input class="form-control" name="blocks[${id}][content][head_id]" placeholder="Optional; English is used when empty"></div><div><label class="form-label">Body (Indonesia)</label><textarea class="form-control" name="blocks[${id}][content][body_id]" rows="4" placeholder="Optional; English is used when empty"></textarea></div></div></div>
+                        </div>
                     </div>
                     <div>
                         <label class="form-label">Links</label>
@@ -228,7 +343,7 @@ document.addEventListener('DOMContentLoaded', () => {
             `;
         }
 
-        if (type === 'list') {
+        if (type === 'L') {
             return `
                 ${hiddenFields}
                 <div class="article-block-header">
@@ -249,7 +364,7 @@ document.addEventListener('DOMContentLoaded', () => {
             `;
         }
 
-        if (type === 'list-grouped') {
+        if (type === 'LG') {
             return `
                 ${hiddenFields}
                 <div class="article-block-header">
@@ -289,27 +404,30 @@ document.addEventListener('DOMContentLoaded', () => {
         block.className = 'article-block';
         block.innerHTML = renderBlock(type, id, nextBlockOrder());
         detailBlocks.appendChild(block);
+        prepareBlockOrdering(block);
         reindexOrders();
+        updateBlockOrderButtons();
         reindexImageRows(id);
     }
 
-    function addCtaLink(blockId, label = '', url = '') {
+    function addCtaLink(blockId, label = '', url = '', labelId = '') {
         const container = document.querySelector(`.article-cta-links[data-blockid='${blockId}']`);
         if (!container) {
             return;
         }
 
-        const index = container.querySelectorAll('.article-inline-grid').length;
+        const index = container.querySelectorAll('.article-cta-link-row').length;
         const row = document.createElement('div');
-        row.className = 'article-inline-grid';
+        const linkTabId = `cta-link-${String(blockId).replace(/[^a-zA-Z0-9_-]/g, '-')}-${index}`;
+        row.className = 'article-cta-link-row';
         row.innerHTML = `
-            <div>
-                <label class="form-label">Label</label>
-                <input class="form-control" name="blocks[${blockId}][content][links][${index}][label]" value="${label}" placeholder="Shop now">
+            <div class="article-language-tabs article-alt-tabs">
+                <ul class="nav nav-tabs"><li class="nav-item"><button class="nav-link active" type="button" data-bs-toggle="tab" data-bs-target="#${linkTabId}-en">Label English</button></li><li class="nav-item"><button class="nav-link" type="button" data-bs-toggle="tab" data-bs-target="#${linkTabId}-id">Label Indonesia</button></li></ul>
+                <div class="tab-content"><div class="tab-pane active show" id="${linkTabId}-en"><label class="form-label">Label (English)</label><input class="form-control" name="blocks[${blockId}][content][links][${index}][label]" value="${escapeHtml(label)}" placeholder="Shop now"></div><div class="tab-pane" id="${linkTabId}-id"><label class="form-label">Label (Indonesia)</label><input class="form-control" name="blocks[${blockId}][content][links][${index}][label_id]" value="${escapeHtml(labelId)}" placeholder="Optional; English is used when empty"></div></div>
             </div>
             <div>
                 <label class="form-label">URL</label>
-                <input class="form-control" name="blocks[${blockId}][content][links][${index}][url]" value="${url}" placeholder="https://...">
+                <input class="form-control" name="blocks[${blockId}][content][links][${index}][url]" value="${escapeHtml(url)}" placeholder="https://...">
             </div>
         `;
         container.appendChild(row);
@@ -353,6 +471,32 @@ document.addEventListener('DOMContentLoaded', () => {
         button.addEventListener('click', () => appendBlock(button.getAttribute('data-add-master-article-block')));
     });
 
+    document.querySelectorAll('.article-block-picker').forEach(picker => {
+        const submenus = [...picker.querySelectorAll('.article-block-submenu')];
+        submenus.forEach(submenu => {
+            const category = submenu.querySelector('.article-block-category');
+            category?.addEventListener('click', event => {
+                event.preventDefault();
+                event.stopPropagation();
+                const willOpen = !submenu.classList.contains('is-open');
+                submenus.forEach(item => {
+                    item.classList.remove('is-open');
+                    item.querySelector('.article-block-category')?.setAttribute('aria-expanded', 'false');
+                });
+                if (willOpen) {
+                    submenu.classList.add('is-open');
+                    category.setAttribute('aria-expanded', 'true');
+                }
+            });
+        });
+        picker.addEventListener('hidden.bs.dropdown', () => {
+            submenus.forEach(item => {
+                item.classList.remove('is-open');
+                item.querySelector('.article-block-category')?.setAttribute('aria-expanded', 'false');
+            });
+        });
+    });
+
     if (categoryInput && codeInput) {
         categoryInput.addEventListener('change', async () => {
             if (form?.dataset.mode === 'update' && codeInput.value.trim() !== '') {
@@ -393,7 +537,76 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    if (headerFileInput && headerPreview && headerPreviewWrap && headerClearButton) {
+    if (
+        headerAssetSelect && headerPreview && headerPreviewWrap && headerClearButton
+        && document.querySelector('[data-asset-browser-folders]')
+        && document.querySelector('[data-asset-browser-files]')
+        && document.querySelector('[data-asset-browser-back]')
+        && document.querySelector('[data-asset-browser-path]')
+        && document.querySelector('[data-header-asset-choose]')
+        && document.getElementById('header-asset-browser')
+    ) {
+        const foldersWrap = document.querySelector('[data-asset-browser-folders]');
+        const filesWrap = document.querySelector('[data-asset-browser-files]');
+        const backButton = document.querySelector('[data-asset-browser-back]');
+        const pathLabel = document.querySelector('[data-asset-browser-path]');
+        const selectedLabel = document.querySelector('[data-header-asset-label]');
+        const browserModal = document.getElementById('header-asset-browser');
+        const chooseButton = document.querySelector('[data-header-asset-choose]');
+        const folders = Array.isArray(window.BRIX_ARTICLE_ASSET_BROWSER) ? window.BRIX_ARTICLE_ASSET_BROWSER : [];
+        let selectedOrdinal = String(window.BRIX_SELECTED_ASSET_ORDINAL || '');
+        let pendingAsset = null;
+
+        const showFolders = () => {
+            filesWrap.classList.add('d-none'); foldersWrap.classList.remove('d-none'); backButton.classList.add('d-none');
+            pathLabel.textContent = 'Article asset folders';
+            foldersWrap.innerHTML = `<div class="list-group list-group-flush">${folders.map(folder => `<button type="button" class="list-group-item list-group-item-action" data-browser-folder="${folder.ordinal}"><strong>Ordinal ${folder.ordinal}</strong><div class="text-secondary small">${escapeHtml(folder.article)} · ${folder.files.length} assets</div></button>`).join('')}</div>`;
+        };
+        const showFiles = ordinal => {
+            const folder = folders.find(item => String(item.ordinal) === String(ordinal)); if (!folder) return;
+            foldersWrap.classList.add('d-none'); filesWrap.classList.remove('d-none'); backButton.classList.remove('d-none');
+            pathLabel.textContent = `Ordinal ${folder.ordinal} · ${folder.article}`;
+            filesWrap.innerHTML = `<div class="row row-cards">${folder.files.map(file => `<div class="col-sm-6 col-lg-4"><button type="button" class="card w-100 text-start" data-browser-file="${escapeHtml(file.name)}" data-browser-url="${escapeHtml(file.url)}" data-browser-ordinal="${folder.ordinal}"><img class="card-img-top" src="${escapeHtml(file.url)}" alt="" loading="lazy"><div class="card-body py-2 text-truncate">${escapeHtml(file.name)}</div></button></div>`).join('')}</div>`;
+        };
+        foldersWrap.addEventListener('click', event => { const button = event.target.closest('[data-browser-folder]'); if (button) showFiles(button.dataset.browserFolder); });
+        filesWrap.addEventListener('click', event => {
+            const button = event.target.closest('[data-browser-file]'); if (!button) return;
+            filesWrap.querySelectorAll('[data-browser-file]').forEach(item => item.classList.remove('border-primary'));
+            button.classList.add('border-primary');
+            pendingAsset = {name: button.dataset.browserFile, url: button.dataset.browserUrl, ordinal: button.dataset.browserOrdinal};
+            chooseButton.disabled = false;
+        });
+        chooseButton.addEventListener('click', () => {
+            if (!pendingAsset) return;
+            if (activeImageRow) {
+                const existingInput = activeImageRow.querySelector('[data-role="img-existing"]');
+                const preview = activeImageRow.querySelector('.article-preview-image');
+                const label = activeImageRow.querySelector('[data-image-asset-label]');
+                if (existingInput) existingInput.value = pendingAsset.name;
+                if (label) label.textContent = pendingAsset.name;
+                if (preview) updatePreviewImage(preview, pendingAsset.url);
+                activeImageRow = null;
+                return;
+            }
+            headerAssetSelect.value = pendingAsset.name;
+            document.getElementById('head_header_source_ordinal').value = pendingAsset.ordinal;
+            const assetOrdinalInput = form?.querySelector('input[name="asset_ordinal"]');
+            if (assetOrdinalInput) assetOrdinalInput.value = pendingAsset.ordinal;
+            selectedLabel.textContent = pendingAsset.name;
+            updatePreviewImage(headerPreview, pendingAsset.url);
+            headerPreviewWrap.style.display = 'block';
+        });
+        backButton.addEventListener('click', showFolders);
+        browserModal.addEventListener('show.bs.modal', event => {
+            selectedOrdinal = String(window.BRIX_SELECTED_ASSET_ORDINAL || '');
+            const imageTrigger = event.relatedTarget?.closest('[data-action="choose-image"]');
+            activeImageRow = imageTrigger ? imageTrigger.closest('.article-image-row') : null;
+            pendingAsset = null; chooseButton.disabled = true;
+            if (selectedOrdinal !== '') showFiles(selectedOrdinal); else showFolders();
+            browserModal.querySelector('.modal-title').textContent = activeImageRow ? 'Choose block image' : 'Choose header image';
+        });
+        headerClearButton.addEventListener('click', () => { headerAssetSelect.value = ''; selectedLabel.textContent = 'Browse VPS assets'; updatePreviewImage(headerPreview, ''); headerPreviewWrap.style.display = 'none'; });
+    } else if (headerFileInput && headerPreview && headerPreviewWrap && headerClearButton) {
         const existingSrc = headerPreview.dataset.existingSrc || headerPreview.getAttribute('src') || '';
 
         headerFileInput.addEventListener('change', () => {
@@ -465,7 +678,13 @@ document.addEventListener('DOMContentLoaded', () => {
             if (block) {
                 block.remove();
                 reindexOrders();
+                updateBlockOrderButtons();
             }
+            return;
+        }
+
+        if (action === 'choose-image') {
+            activeImageRow = blockButton.closest('.article-image-row');
             return;
         }
 
@@ -544,19 +763,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (action === 'clear-file') {
-            const fileInput = row.querySelector('input[type="file"]');
             const existingInput = row.querySelector('[data-role="img-existing"]');
             const preview = row.querySelector('.article-preview-image');
-            if (fileInput instanceof HTMLInputElement) {
-                fileInput.value = '';
-            }
+            const label = row.querySelector('[data-image-asset-label]');
+            if (existingInput instanceof HTMLInputElement) existingInput.value = '';
+            if (label) label.textContent = 'Choose from VPS assets';
             if (preview instanceof HTMLImageElement) {
-                const existingValue = existingInput instanceof HTMLInputElement ? existingInput.value.trim() : '';
-                if (existingValue !== '' && preview.dataset.existingSrc) {
-                    updatePreviewImage(preview, preview.dataset.existingSrc);
-                } else {
-                    updatePreviewImage(preview, '');
-                }
+                updatePreviewImage(preview, '');
             }
         }
     });
@@ -565,4 +778,3 @@ document.addEventListener('DOMContentLoaded', () => {
         reindexImageRows(container.getAttribute('data-blockid') || '');
     });
 });
-

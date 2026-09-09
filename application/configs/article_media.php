@@ -102,3 +102,22 @@ function article_media_public_url(int|string $ordinal, string $filename): string
     return rtrim((string) $config['base_url'], '/') . '/' . article_media_directory_name($ordinal) . '/' . rawurlencode($file);
 }
 
+function article_media_uses_remote_storage(): bool
+{
+    $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+    return str_starts_with($host, 'localhost') || str_starts_with($host, '127.0.0.1');
+}
+
+function article_media_remote_command(string $remoteCommand, string $stdinFile = ''): bool
+{
+    $command = 'ssh -o BatchMode=yes -o ConnectTimeout=8 brix@72.61.215.175 ' . escapeshellarg($remoteCommand);
+    if ($stdinFile !== '') $command .= ' < ' . escapeshellarg($stdinFile);
+    exec($command . ' 2>/dev/null', $output, $status);
+    return $status === 0;
+}
+
+function article_media_remote_path(int|string $ordinal, string $filename = ''): string
+{
+    $path = '/var/www/brix-asset/images/photos/articles/' . article_media_directory_name($ordinal);
+    return $filename === '' ? $path : $path . '/' . $filename;
+}

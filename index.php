@@ -181,6 +181,8 @@ $routes = [
 		'/master-article/create' => 'master_article_create',
 		'/master-article/update' => 'master_article_update',
 		'/master-article/next-code' => 'master_article_next_code',
+		'/article-assets' => 'article_assets',
+		'/article-assets/thumbnail' => 'article_asset_thumbnail',
 		'/master-brand' => 'master_brand',
 		'/master-car' => 'master_car',
 		'/master-distributor' => 'master_distributor',
@@ -227,6 +229,9 @@ $routes = [
 		'/api/shipping-quote' => 'api_shipping_quote',
 		'/shop/pricing' => 'shop_pricing',
 		'/shop/referrals' => 'shop_referrals',
+		'/article-assets/rename' => 'article_asset_rename',
+		'/article-assets/upload' => 'article_asset_upload',
+		'/article-assets/upload-chunk' => 'article_asset_upload_chunk',
 	],
 ];
 
@@ -275,6 +280,21 @@ switch ($action) {
 		break;
 	case 'master_article_next_code':
 		run_controller('/application/controllers/master-article/NextCodeController.php');
+		break;
+	case 'article_assets':
+		require BASE_PATH . '/pages/writer/article-assets.php';
+		break;
+	case 'article_asset_thumbnail':
+		run_controller('/application/controllers/article-assets/ThumbnailController.php');
+		break;
+	case 'article_asset_rename':
+		run_controller('/application/controllers/article-assets/RenameController.php');
+		break;
+	case 'article_asset_upload':
+		run_controller('/application/controllers/article-assets/UploadController.php');
+		break;
+	case 'article_asset_upload_chunk':
+		run_controller('/application/controllers/article-assets/ChunkUploadController.php');
 		break;
 	case 'master_brand':
 		require BASE_PATH . '/pages/data-hub/master-brand.php';
