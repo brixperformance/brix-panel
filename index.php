@@ -113,6 +113,7 @@ function send_public_file(string $file): void
 function try_serve_public_asset(string $requestPath): void
 {
 	$mounts = [
+		'/brix-prd-assets' => dirname(BASE_PATH) . '/brix-prd/assets',
 		'/assets' => BASE_PATH . '/assets',
 		'/preview' => BASE_PATH . '/preview',
 		'/uploads' => BASE_PATH . '/uploads',
@@ -180,6 +181,7 @@ $routes = [
 		'/master-article' => 'master_article',
 		'/master-article/create' => 'master_article_create',
 		'/master-article/update' => 'master_article_update',
+		'/master-article/preview' => 'master_article_preview',
 		'/master-article/next-code' => 'master_article_next_code',
 		'/article-assets' => 'article_assets',
 		'/article-assets/thumbnail' => 'article_asset_thumbnail',
@@ -222,6 +224,7 @@ $routes = [
 		'/keepalive' => 'keepalive',
 		'/master-article/create' => 'master_article_create',
 		'/master-article/update' => 'master_article_update',
+		'/master-article/preview' => 'master_article_preview',
 		'/master-brand' => 'master_brand',
 		'/master-car' => 'master_car',
 		'/master-distributor' => 'master_distributor',
@@ -277,6 +280,9 @@ switch ($action) {
 		break;
 	case 'master_article_update':
 		require BASE_PATH . '/pages/writer/master-article-update.php';
+		break;
+	case 'master_article_preview':
+		require BASE_PATH . '/pages/writer/master-article-preview.php';
 		break;
 	case 'master_article_next_code':
 		run_controller('/application/controllers/master-article/NextCodeController.php');

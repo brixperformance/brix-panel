@@ -77,6 +77,11 @@ $tableColumns = [
 
 $tableRows = [];
 foreach ($results as $row) {
+    $articleSlug = rawurlencode((string) ($row['msa_slug'] ?? ''));
+    $actionsHtml = '<div class="btn-list flex-nowrap justify-content-end">'
+        . '<a class="btn btn-sm btn-outline-primary" href="https://www.brix-performance.com/articles/' . $articleSlug . '" target="_blank" rel="noopener noreferrer">Live Preview</a>'
+        . '<a class="btn btn-sm btn-outline-secondary" href="/master-article/update?code=' . urlencode((string) ($row['msa_code'] ?? '')) . '">Edit</a>'
+        . '</div>';
     $tableRows[] = [
         'cells' => [
             ['html' => '<code>' . master_article_esc($row['msa_code'] ?? '') . '</code>'],
@@ -85,7 +90,7 @@ foreach ($results as $row) {
             ['html' => master_article_esc((string) ($row['msa_date'] ?? '-'))],
             ['html' => master_article_esc((string) ($row['msa_views'] ?? '0'))],
             ['html' => master_article_status_badge($row['msa_flag'] ?? null)],
-            ['html' => '<a class="btn btn-sm btn-outline-secondary" href="/master-article/update?code=' . urlencode((string) ($row['msa_code'] ?? '')) . '">Edit</a>', 'class' => 'text-end w-1'],
+            ['html' => $actionsHtml, 'class' => 'text-end w-1'],
         ],
     ];
 }

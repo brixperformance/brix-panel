@@ -99,7 +99,8 @@ function sidebar_icon(string $name): string
 	};
 }
 ?>
-<aside class="navbar navbar-vertical navbar-expand-lg" data-bs-theme="dark">
+<script>try{if(localStorage.getItem('brix-sidebar-compact')==='1')document.body.classList.add('sidebar-compact')}catch(_){}</script>
+<aside class="navbar navbar-vertical navbar-expand-lg" data-bs-theme="dark" data-sidebar>
 	<div class="container-fluid">
 		<button
 			class="navbar-toggler"
@@ -122,11 +123,10 @@ function sidebar_icon(string $name): string
 				>
 			</a>
 		</div>
-
 		<div class="collapse navbar-collapse" id="sidebar-menu">
 			<ul class="navbar-nav pt-lg-3">
 				<li class="nav-item">
-					<a class="nav-link <?= $currentPath === '/dashboard' ? 'active' : '' ?>" href="/dashboard" data-dashboard-nav>
+					<a class="nav-link <?= $currentPath === '/dashboard' ? 'active' : '' ?>" href="/dashboard" data-dashboard-nav title="Overview">
 						<span class="nav-link-icon d-md-none d-lg-inline-block">
 							<svg xmlns="http://www.w3.org/2000/svg" class="icon icon-1" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 								<?= sidebar_icon('home') ?>
@@ -146,6 +146,7 @@ function sidebar_icon(string $name): string
 							role="button"
 							aria-haspopup="true"
 							aria-expanded="<?= $group['open'] ? 'true' : 'false' ?>"
+							title="<?= htmlspecialchars($group['title'], ENT_QUOTES) ?>"
 						>
 							<span class="nav-link-icon d-md-none d-lg-inline-block">
 								<svg xmlns="http://www.w3.org/2000/svg" class="icon icon-1" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -172,7 +173,7 @@ function sidebar_icon(string $name): string
 					</li>
 				<?php endforeach; ?>
 				<li class="nav-item mt-3">
-					<a class="nav-link" href="/logout">
+					<a class="nav-link" href="/logout" title="Logout">
 						<span class="nav-link-icon d-md-none d-lg-inline-block">
 							<svg xmlns="http://www.w3.org/2000/svg" class="icon icon-1" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 								<path d="M14 8v-2a2 2 0 0 0 -2 -2h-5a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h5a2 2 0 0 0 2 -2v-2" />
@@ -187,6 +188,11 @@ function sidebar_icon(string $name): string
 		</div>
 	</div>
 </aside>
+<button class="sidebar-compact-toggle" type="button" data-sidebar-compact-toggle aria-label="Collapse sidebar" aria-expanded="true">
+	<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" /></svg>
+</button>
+<link rel="stylesheet" href="/assets/css/sidebar.css?v=<?= (int) @filemtime(dirname(__DIR__) . '/assets/css/sidebar.css') ?>">
 <link rel="stylesheet" href="/assets/css/analytics-combobox.css?v=<?= (int) @filemtime(dirname(__DIR__) . '/assets/css/analytics-combobox.css') ?>">
 <link rel="stylesheet" href="/assets/css/shop-tables.css?v=<?= (int) @filemtime(dirname(__DIR__) . '/assets/css/shop-tables.css') ?>">
 <script src="/assets/js/analytics/combobox.js?v=<?= (int) @filemtime(dirname(__DIR__) . '/assets/js/analytics/combobox.js') ?>" defer></script>
+<script src="/assets/js/sidebar.js?v=<?= (int) @filemtime(dirname(__DIR__) . '/assets/js/sidebar.js') ?>" defer></script>

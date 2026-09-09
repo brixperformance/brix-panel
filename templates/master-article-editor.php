@@ -64,9 +64,9 @@ if (!function_exists('master_article_form_esc')) {
                             <?php endif; ?>
                         </div>
                         <div class="col-auto ms-auto d-print-none">
-                            <a href="<?= master_article_form_esc($articleBackHref) ?>" class="btn btn-outline-secondary">
-                                Back to Articles
-                            </a>
+                            <button type="button" class="btn btn-primary" data-article-preview>
+                                Live Preview
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -74,21 +74,6 @@ if (!function_exists('master_article_form_esc')) {
             <main class="page-body">
                 <div class="container-xl">
                     <div class="article-editor-shell">
-                        <section class="card article-helper-card">
-                            <div class="card-body">
-                                <div class="article-helper-grid">
-                                    <div>
-                                        <span class="article-helper-label">Storage Root</span>
-                                        <span class="article-helper-value"><?= master_article_form_esc($articleStorage['root'] ?? '-') ?></span>
-                                    </div>
-                                    <div>
-                                        <span class="article-helper-label">Public Base URL</span>
-                                        <span class="article-helper-value"><?= master_article_form_esc($articleStorage['base_url'] ?? '-') ?></span>
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
-
                         <?php if ($articleSuccess !== ''): ?>
                             <div class="alert alert-success"><?= master_article_form_esc($articleSuccess) ?></div>
                         <?php endif; ?>
@@ -117,6 +102,15 @@ if (!function_exists('master_article_form_esc')) {
                                         <div class="card-body">
                                             <h2 class="article-section-title">Article Meta</h2>
                                             <div class="article-editor-grid">
+                                                <?php if ($articleFormMode === 'create'): ?>
+                                                    <div class="article-editor-grid-full">
+                                                        <label class="form-label">VPS Asset Folder</label>
+                                                        <button class="btn btn-primary w-100 justify-content-start" id="article_asset_folder_button" type="button" data-bs-toggle="modal" data-bs-target="#asset-folder-browser">
+                                                            <span data-asset-folder-label><?= !empty($articleOld['asset_ordinal']) ? 'Ordinal ' . master_article_form_esc($articleOld['asset_ordinal']) : 'Choose VPS asset folder' ?></span>
+                                                        </button>
+                                                        <div class="article-field-help">Choose the VPS folder that contains all images for this article.</div>
+                                                    </div>
+                                                <?php endif; ?>
                                                 <div>
                                                     <label for="msa_category" class="form-label">Category</label>
                                                     <select class="form-select" name="msa_category" id="msa_category" required>
@@ -148,15 +142,6 @@ if (!function_exists('master_article_form_esc')) {
                                         <div class="card-body">
                                         <h2 class="article-section-title">Article Head</h2>
                                         <div class="article-editor-grid">
-                                            <?php if ($articleFormMode === 'create'): ?>
-                                                <div class="article-editor-grid-full">
-                                                    <label class="form-label">VPS Asset Folder</label>
-                                                    <button class="btn btn-primary w-100 justify-content-start" id="article_asset_folder_button" type="button" data-bs-toggle="modal" data-bs-target="#asset-folder-browser">
-                                                        <span data-asset-folder-label><?= !empty($articleOld['asset_ordinal']) ? 'Ordinal ' . master_article_form_esc($articleOld['asset_ordinal']) : 'Choose VPS asset folder' ?></span>
-                                                    </button>
-                                                    <div class="article-field-help">Choose the VPS folder that contains all images for this article.</div>
-                                                </div>
-                                            <?php endif; ?>
                                             <div class="article-editor-grid-full article-language-tabs">
                                                 <ul class="nav nav-tabs" role="tablist">
                                                     <li class="nav-item"><button class="nav-link active" type="button" data-bs-toggle="tab" data-bs-target="#article-head-en">English</button></li>
@@ -278,7 +263,9 @@ if (!function_exists('master_article_form_esc')) {
     <script>window.BRIX_ARTICLE_ASSET_BROWSER = <?= json_encode(array_values($articleAssetBrowser ?? []), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>; window.BRIX_SELECTED_ASSET_ORDINAL = <?= json_encode((string) ($articleOld['asset_ordinal'] ?? '')) ?>;</script><?php endif; ?>
 
     <script src="/assets/dist/js/tabler.js"></script>
+    <link rel="stylesheet" href="/assets/css/master-article-preview.css?v=<?= (int) @filemtime(dirname(__DIR__) . '/assets/css/master-article-preview.css') ?>">
     <script src="/assets/js/master-article/create.js?v=<?= (int) @filemtime(dirname(__DIR__) . '/assets/js/master-article/create.js') ?>" defer></script>
+    <script src="/assets/js/master-article/preview.js?v=<?= (int) @filemtime(dirname(__DIR__) . '/assets/js/master-article/preview.js') ?>" defer></script>
     <script src="/assets/js/idle-timeout.js" defer></script>
 </body>
 </html>
