@@ -227,6 +227,22 @@ $tableMobile = true;
         </div>
     </div>
 
+    <div class="modal modal-blur fade" id="article-status-confirm-modal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-sm modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title">Confirm status change</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body" data-article-status-confirm-message></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-link link-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn" data-article-status-confirm-action>Confirm</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="/assets/dist/js/tabler.js"></script>
     <script src="/assets/js/idle-timeout.js" defer></script>
     <script src="/assets/js/master-article/status.js?v=<?= (int) filemtime(dirname(__DIR__, 2) . '/assets/js/master-article/status.js') ?>" defer></script>
