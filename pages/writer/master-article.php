@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 2) . '/application/configs/page_bootstrap.php';
 require_once dirname(__DIR__, 2) . '/application/configs/pagination.php';
 require_once dirname(__DIR__, 2) . '/application/configs/db_connections.php';
+require_once dirname(__DIR__, 2) . '/application/configs/csrf.php';
 require_once dirname(__DIR__, 2) . '/application/models/master-article/MasterArticleView.php';
 
 bootstrap_page(null, false);
@@ -38,6 +39,24 @@ function master_article_status_badge($value): string
         : '<span class="badge bg-secondary-lt text-secondary">Inactive</span>';
 }
 
+function master_article_status_control(string $code, $value, string $csrfToken): string
+{
+    $active = in_array((string) $value, ['1', 'Y', 'T', 'true', 'TRUE'], true);
+    $badge = master_article_status_badge($value);
+
+    return '<div class="d-flex align-items-center gap-2" data-article-status-control>'
+        . '<span data-article-status-badge>' . $badge . '</span>'
+        . '<label class="form-check form-switch m-0" title="Toggle article status">'
+        . '<input class="form-check-input" type="checkbox" role="switch"'
+        . ($active ? ' checked' : '')
+        . ' aria-label="Toggle status for ' . master_article_esc($code) . '"'
+        . ' data-article-status-toggle'
+        . ' data-article-code="' . master_article_esc($code) . '"'
+        . ' data-csrf-token="' . master_article_esc($csrfToken) . '">'
+        . '</label>'
+        . '</div>';
+}
+
 $search = trim((string) ($_GET['search'] ?? ''));
 $page = max(1, (int) ($_GET['page'] ?? 1));
 $limit = 10;
@@ -46,6 +65,7 @@ $dbError = '';
 $results = [];
 $totalRows = 0;
 $paginationLinks = [];
+$csrfToken = csrf_token();
 
 $view = new MasterArticleView(get_database_config('lp'));
 $rowsResult = $view->getArticles($search, $offset, $limit);
@@ -77,6 +97,7 @@ $tableColumns = [
 
 $tableRows = [];
 foreach ($results as $row) {
+    $articleCode = (string) ($row['msa_code'] ?? '');
     $articleSlug = rawurlencode((string) ($row['msa_slug'] ?? ''));
     $actionsHtml = '<div class="btn-list flex-nowrap justify-content-end">'
         . '<a class="btn btn-sm btn-outline-primary" href="https://www.brix-performance.com/articles/' . $articleSlug . '" target="_blank" rel="noopener noreferrer">Live Preview</a>'
@@ -89,7 +110,7 @@ foreach ($results as $row) {
             ['html' => master_article_esc(master_article_category_label((string) ($row['msa_category'] ?? '')))],
             ['html' => master_article_esc((string) ($row['msa_date'] ?? '-'))],
             ['html' => master_article_esc((string) ($row['msa_views'] ?? '0'))],
-            ['html' => master_article_status_badge($row['msa_flag'] ?? null)],
+            ['html' => master_article_status_control($articleCode, $row['msa_flag'] ?? null, $csrfToken)],
             ['html' => $actionsHtml, 'class' => 'text-end w-1'],
         ],
     ];
@@ -208,5 +229,6 @@ $tableMobile = true;
 
     <script src="/assets/dist/js/tabler.js"></script>
     <script src="/assets/js/idle-timeout.js" defer></script>
+    <script src="/assets/js/master-article/status.js?v=<?= (int) filemtime(dirname(__DIR__, 2) . '/assets/js/master-article/status.js') ?>" defer></script>
 </body>
 </html>

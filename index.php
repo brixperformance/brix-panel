@@ -224,6 +224,7 @@ $routes = [
 		'/keepalive' => 'keepalive',
 		'/master-article/create' => 'master_article_create',
 		'/master-article/update' => 'master_article_update',
+		'/master-article/status' => 'master_article_status',
 		'/master-article/preview' => 'master_article_preview',
 		'/master-brand' => 'master_brand',
 		'/master-car' => 'master_car',
@@ -280,6 +281,9 @@ switch ($action) {
 		break;
 	case 'master_article_update':
 		require BASE_PATH . '/pages/writer/master-article-update.php';
+		break;
+	case 'master_article_status':
+		run_controller('/application/controllers/master-article/StatusController.php');
 		break;
 	case 'master_article_preview':
 		require BASE_PATH . '/pages/writer/master-article-preview.php';
