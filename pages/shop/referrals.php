@@ -82,6 +82,16 @@ function shop_ref_status_badge(array $referral): string
     return '<span class="badge bg-success-lt text-success">Enabled</span>';
 }
 
+function shop_ref_is_expired(array $referral): bool
+{
+    if ((int) ($referral['is_enabled'] ?? 0) !== 1) {
+        return false;
+    }
+
+    $endsAt = strtotime((string) ($referral['ends_at'] ?? ''));
+    return $endsAt !== false && $endsAt < time();
+}
+
 function shop_ref_benefit_summary(array $referral): string
 {
     $parts = [];
@@ -301,6 +311,34 @@ if ($pdo !== null && $_SERVER['REQUEST_METHOD'] === 'POST') {
             shop_ref_redirect('Referral deleted.', '', $redirectExtra);
         }
 
+        if ($action === 'reactivate') {
+            $id = max(0, (int) ($_POST['id'] ?? 0));
+            $endsAt = shop_ref_dt_db((string) ($_POST['ends_at'] ?? ''));
+
+            if ($id <= 0) {
+                throw new RuntimeException('Referral tidak ditemukan.');
+            }
+            if ($endsAt === null || strtotime($endsAt) < shop_ref_min_start_ts()) {
+                throw new RuntimeException('Tanggal kedaluwarsa baru minimal 1 menit dari waktu sekarang.');
+            }
+
+            $stmt = $pdo->prepare(
+                'UPDATE tr_referrals
+                 SET ref_is_enabled = 1, ref_ends_at = :ends_at
+                 WHERE ref_id = :id
+                   AND ref_is_enabled = 1
+                   AND ref_ends_at IS NOT NULL
+                   AND ref_ends_at < NOW()'
+            );
+            $stmt->execute([':id' => $id, ':ends_at' => $endsAt]);
+
+            if ($stmt->rowCount() !== 1) {
+                throw new RuntimeException('Referral tidak lagi berstatus expired atau tidak ditemukan.');
+            }
+
+            shop_ref_redirect('Referral reactivated.', '', $redirectExtra);
+        }
+
         shop_ref_redirect('', 'Unknown action.');
     } catch (Throwable $e) {
         if (isset($pdo) && $pdo->inTransaction()) {
@@ -308,7 +346,7 @@ if ($pdo !== null && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $id = max(0, (int) ($_POST['id'] ?? 0));
         shop_ref_redirect('', $e->getMessage(), array_merge($redirectExtra, [
-            'modal'       => $id > 0 ? 'edit' : 'create',
+            'modal'       => $action === 'reactivate' && $id > 0 ? 'reactivate' : ($id > 0 ? 'edit' : 'create'),
             'referral_id' => $id > 0 ? $id : '',
         ]));
     }
@@ -595,7 +633,7 @@ $statusUsageBadge = static function (string $status): string {
                                         </tr>
                                     <?php else: ?>
                                         <?php foreach ($referrals as $ref): ?>
-                                            <?php $refId = (int) $ref['id']; ?>
+                                            <?php $refId = (int) $ref['id']; $isExpired = shop_ref_is_expired($ref); ?>
                                             <tr>
                                                 <td><strong>#<?= $refId ?></strong></td>
                                                 <td>
@@ -619,6 +657,9 @@ $statusUsageBadge = static function (string $status): string {
                                                     <div class="d-flex gap-1">
                                                         <button class="btn btn-sm btn-icon btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#modal-rview-<?= $refId ?>" title="View referral detail" aria-label="View referral detail"><svg xmlns="http://www.w3.org/2000/svg" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3 -7 10 -7s10 7 10 7s-3 7 -10 7s-10 -7 -10 -7"/><path d="M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/></svg></button>
                                                         <button class="btn btn-sm btn-icon btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#modal-redit-<?= $refId ?>" title="Edit referral" aria-label="Edit referral"><svg xmlns="http://www.w3.org/2000/svg" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 7h-.01"/><path d="M3 21l3.75 -1l11.5 -11.5a2.121 2.121 0 0 0 -3 -3l-11.5 11.5l-1 3.75"/><path d="M13 6l3 3"/></svg></button>
+                                                        <?php if ($isExpired): ?>
+                                                            <button class="btn btn-sm btn-icon btn-outline-success" type="button" data-bs-toggle="modal" data-bs-target="#modal-rreactivate-<?= $refId ?>" title="Reactivate referral" aria-label="Reactivate referral"><svg xmlns="http://www.w3.org/2000/svg" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg></button>
+                                                        <?php endif; ?>
                                                         <button class="btn btn-sm btn-icon btn-outline-danger" type="button" data-bs-toggle="modal" data-bs-target="#modal-rdel-<?= $refId ?>" title="Delete referral" aria-label="Delete referral"><svg xmlns="http://www.w3.org/2000/svg" class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M5 7l1 14h12l1 -14"/><path d="M9 7v-3h6v3"/></svg></button>
                                                     </div>
                                                 </td>
@@ -919,6 +960,45 @@ $statusUsageBadge = static function (string $status): string {
             </div>
         </div>
 
+        <?php if (shop_ref_is_expired($ref)): ?>
+            <div class="modal modal-blur fade" id="modal-rreactivate-<?= $refId ?>" tabindex="-1" role="dialog" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered" role="document">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">Reactivate Referral</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <form method="post" action="/shop/referrals">
+                            <input type="hidden" name="csrf_token" value="<?= shop_ref_esc(csrf_token()) ?>">
+                            <input type="hidden" name="action" value="reactivate">
+                            <input type="hidden" name="id" value="<?= $refId ?>">
+                            <input type="hidden" name="q" value="<?= shop_ref_esc($filterQuery) ?>">
+                            <input type="hidden" name="status" value="<?= shop_ref_esc($filterStatus) ?>">
+                            <input type="hidden" name="p" value="<?= (int) $pageNum ?>">
+                            <div class="modal-body">
+                                <p class="mb-3">
+                                    Aktifkan kembali <strong><?= shop_ref_esc($ref['name']) ?></strong>
+                                    (<code><?= shop_ref_esc($ref['code']) ?></code>) dengan tanggal kedaluwarsa baru.
+                                </p>
+                                <label class="form-label">New Expiration Date</label>
+                                <input class="form-control" type="datetime-local" name="ends_at"
+                                    min="<?= shop_ref_esc(shop_ref_dt_input(date('Y-m-d H:i:s', shop_ref_min_start_ts()))) ?>"
+                                    value="<?= shop_ref_esc(shop_ref_auto_dt_input(30 * 24 * 60)) ?>" required>
+                                <div class="form-hint">Riwayat dan jumlah pemakaian yang sudah tercatat tidak akan direset.</div>
+                                <?php if ((int) $ref['max_usage_total'] > 0 && (int) $ref['used_count'] >= (int) $ref['max_usage_total']): ?>
+                                    <div class="alert alert-warning mt-3 mb-0">Kuota referral sudah habis. Naikkan Max Usage melalui menu Edit agar referral dapat digunakan kembali.</div>
+                                <?php endif; ?>
+                            </div>
+                            <div class="modal-footer">
+                                <button class="btn btn-success" type="submit">Reactivate</button>
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
+
         <div class="modal modal-blur fade" id="modal-rdel-<?= $refId ?>" tabindex="-1" role="dialog" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered" role="document">
                 <div class="modal-content">
@@ -1048,6 +1128,8 @@ $statusUsageBadge = static function (string $status): string {
                     echo json_encode('#modal-ref-create');
                 } elseif ($modal === 'edit' && $modalRefId > 0) {
                     echo json_encode('#modal-redit-' . $modalRefId);
+                } elseif ($modal === 'reactivate' && $modalRefId > 0) {
+                    echo json_encode('#modal-rreactivate-' . $modalRefId);
                 } else {
                     echo 'null';
                 }
