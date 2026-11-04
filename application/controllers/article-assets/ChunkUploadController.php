@@ -21,6 +21,7 @@ $ordinal = trim((string) ($_POST['ordinal'] ?? ''));
 $config = get_article_media_config();
 $root = realpath((string) ($config['root'] ?? ''));
 $remoteStorage = article_media_uses_remote_storage();
+$operation = (string) ($_POST['operation'] ?? 'upload');
 if (!preg_match('/^\d{1,6}$/', $ordinal) || (int) $ordinal < 1 || (!$remoteStorage && ($root === false || !is_writable($root)))) {
     http_response_code(422);
     echo json_encode(['ok' => false, 'message' => 'Invalid or unwritable asset folder.']);
@@ -28,9 +29,16 @@ if (!preg_match('/^\d{1,6}$/', $ordinal) || (int) $ordinal < 1 || (!$remoteStora
 }
 
 $folder = $remoteStorage ? article_media_remote_path((int) $ordinal) : $root . DIRECTORY_SEPARATOR . article_media_directory_name((int) $ordinal);
-if ($remoteStorage ? !article_media_remote_command('mkdir -p ' . escapeshellarg($folder)) : (!is_dir($folder) && !mkdir($folder, 0775, true))) {
+$folderReady = $remoteStorage
+    ? article_media_remote_command('mkdir -p ' . escapeshellarg($folder) . ' && chmod 0777 ' . escapeshellarg($folder))
+    : (is_dir($folder) || mkdir($folder, 0777, true));
+if (!$remoteStorage && $folderReady) {
+    @chmod($folder, 0777);
+    $folderReady = is_writable($folder);
+}
+if (!$folderReady) {
     http_response_code(500);
-    echo json_encode(['ok' => false, 'message' => 'Could not create asset folder.']);
+    echo json_encode(['ok' => false, 'message' => 'The asset folder is not writable by the upload process.']);
     exit;
 }
 if (($_POST['action'] ?? '') === 'create') {
@@ -40,11 +48,13 @@ if (($_POST['action'] ?? '') === 'create') {
 
 $uploadId = (string) ($_POST['upload_id'] ?? '');
 $filename = basename((string) ($_POST['filename'] ?? ''));
+$oldName = basename((string) ($_POST['old_name'] ?? ''));
 $variant = (string) ($_POST['variant'] ?? 'original');
 $chunkIndex = filter_var($_POST['chunk_index'] ?? null, FILTER_VALIDATE_INT);
 $chunkTotal = filter_var($_POST['chunk_total'] ?? null, FILTER_VALIDATE_INT);
 $chunk = $_FILES['chunk'] ?? null;
-if (!preg_match('/^[a-f0-9]{24,64}$/', $uploadId) || !in_array($variant, ['original', 'medium', 'thumb'], true)
+if (!preg_match('/^[a-f0-9]{24,64}$/', $uploadId) || !in_array($operation, ['upload', 'replace'], true)
+    || !in_array($variant, ['original', 'medium', 'thumb'], true)
     || $filename === '' || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._ -]*$/', $filename) || $chunkIndex === false || $chunkTotal === false || $chunkIndex < 0 || $chunkTotal < 1 || $chunkIndex >= $chunkTotal
     || !is_array($chunk) || ($chunk['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
     http_response_code(422);
@@ -60,6 +70,20 @@ if (!in_array($extension, $allowed, true)) {
     exit;
 }
 
+if ($operation === 'replace') {
+    $oldExtension = strtolower(pathinfo($oldName, PATHINFO_EXTENSION));
+    $expectedFilename = $variant === 'original'
+        ? $oldName
+        : pathinfo($oldName, PATHINFO_FILENAME) . '.webp';
+    if ($oldName === '' || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._ -]*$/', $oldName)
+        || !in_array($oldExtension, (array) ($config['allowed_extensions'] ?? []), true)
+        || $filename !== $expectedFilename) {
+        http_response_code(422);
+        echo json_encode(['ok' => false, 'message' => 'Invalid replacement target.']);
+        exit;
+    }
+}
+
 $temp = sys_get_temp_dir() . '/brix-asset-' . hash('sha256', session_id() . '|' . $uploadId . '|' . $variant . '|' . $filename);
 if ($chunkIndex === 0) @unlink($temp);
 $input = fopen((string) $chunk['tmp_name'], 'rb');
@@ -73,6 +97,13 @@ stream_copy_to_stream($input, $output);
 fclose($input);
 fclose($output);
 
+if ((int) @filesize($temp) > 25 * 1024 * 1024) {
+    @unlink($temp);
+    http_response_code(413);
+    echo json_encode(['ok' => false, 'message' => 'The uploaded image exceeds the 25 MB limit.']);
+    exit;
+}
+
 if ($chunkIndex + 1 === $chunkTotal) {
     $mime = (new finfo(FILEINFO_MIME_TYPE))->file($temp);
     if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)) {
@@ -81,17 +112,29 @@ if ($chunkIndex + 1 === $chunkTotal) {
         echo json_encode(['ok' => false, 'message' => 'Uploaded content is not a valid image.']);
         exit;
     }
-    $targetFolder = $variant === 'original' ? $folder : $folder . DIRECTORY_SEPARATOR . $variant;
-    if (!$remoteStorage && !is_dir($targetFolder)) mkdir($targetFolder, 0775, true);
+    $replaceStage = $folder . DIRECTORY_SEPARATOR . '.replace-' . $uploadId;
+    $targetFolder = $operation === 'replace'
+        ? $replaceStage . DIRECTORY_SEPARATOR . $variant
+        : ($variant === 'original' ? $folder : $folder . DIRECTORY_SEPARATOR . $variant);
+    if (!$remoteStorage && !is_dir($targetFolder) && !mkdir($targetFolder, 0775, true) && !is_dir($targetFolder)) {
+        @unlink($temp);
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'message' => 'Could not prepare the upload directory.']);
+        exit;
+    }
+    if (!$remoteStorage) {
+        @chmod($targetFolder, 0777);
+    }
     $target = $targetFolder . DIRECTORY_SEPARATOR . $filename;
-    if (!$remoteStorage && file_exists($target)) {
+    if ($operation === 'upload' && !$remoteStorage && file_exists($target)) {
         @unlink($temp);
         http_response_code(409);
         echo json_encode(['ok' => false, 'message' => $filename . ' already exists.']);
         exit;
     }
+    $remoteGuard = $operation === 'upload' ? 'test ! -e ' . escapeshellarg($target) . ' && ' : '';
     $saved = $remoteStorage
-        ? article_media_remote_command('mkdir -p ' . escapeshellarg($targetFolder) . ' && test ! -e ' . escapeshellarg($target) . ' && cat > ' . escapeshellarg($target), $temp)
+        ? article_media_remote_command('mkdir -p ' . escapeshellarg($targetFolder) . ' && chmod 0777 ' . escapeshellarg($targetFolder) . ' && ' . $remoteGuard . 'cat > ' . escapeshellarg($target), $temp)
         : rename($temp, $target);
     if (!$saved) {
         http_response_code(500);

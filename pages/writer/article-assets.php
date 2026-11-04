@@ -69,6 +69,7 @@ function article_assets_files(string $root, string $directory, bool $withDimensi
         $baseUrl = rtrim((string) (get_article_media_config()['base_url'] ?? ''), '/');
         $thumbPath = $folder . DIRECTORY_SEPARATOR . 'thumb' . DIRECTORY_SEPARATOR . $variantName;
         $mediumPath = $folder . DIRECTORY_SEPARATOR . 'medium' . DIRECTORY_SEPARATOR . $variantName;
+        $version = (string) $entry->getMTime();
         $files[] = [
             'name' => $entry->getFilename(),
             'size' => $entry->getSize(),
@@ -76,9 +77,9 @@ function article_assets_files(string $root, string $directory, bool $withDimensi
             'width' => is_array($dimensions) ? (int) ($dimensions[0] ?? 0) : 0,
             'height' => is_array($dimensions) ? (int) ($dimensions[1] ?? 0) : 0,
             'mime' => is_array($dimensions) ? (string) ($dimensions['mime'] ?? '') : '',
-            'url' => article_media_public_url((int) $directory, $entry->getFilename()),
-            'thumbnail_url' => is_file($thumbPath) ? $baseUrl . '/' . $directory . '/thumb/' . rawurlencode($variantName) : article_assets_thumbnail_url($directory, $entry->getFilename()),
-            'medium_url' => is_file($mediumPath) ? $baseUrl . '/' . $directory . '/medium/' . rawurlencode($variantName) : article_media_public_url((int) $directory, $entry->getFilename()),
+            'url' => article_media_public_url((int) $directory, $entry->getFilename()) . '?v=' . $version,
+            'thumbnail_url' => is_file($thumbPath) ? $baseUrl . '/' . $directory . '/thumb/' . rawurlencode($variantName) . '?v=' . $version : article_assets_thumbnail_url($directory, $entry->getFilename()),
+            'medium_url' => is_file($mediumPath) ? $baseUrl . '/' . $directory . '/medium/' . rawurlencode($variantName) . '?v=' . $version : article_media_public_url((int) $directory, $entry->getFilename()) . '?v=' . $version,
         ];
     }
     usort($files, static fn(array $a, array $b): int => strnatcasecmp($a['name'], $b['name']));
@@ -107,13 +108,14 @@ function article_assets_remote_index(): array
         if ($kind !== 'f' || count($segments) !== 2) continue;
         $filename = basename($segments[1]);
         if (!in_array(strtolower(pathinfo($filename, PATHINFO_EXTENSION)), $allowed, true)) continue;
-        $url = $baseUrl . '/' . $directory . '/' . rawurlencode($filename);
+        $version = (int) $modified;
+        $url = $baseUrl . '/' . $directory . '/' . rawurlencode($filename) . '?v=' . $version;
         $variant = rawurlencode(pathinfo($filename, PATHINFO_FILENAME) . '.webp');
         $folders[$directory]['files'][] = [
             'name' => $filename, 'size' => (int) $size, 'modified' => (int) $modified,
             'width' => 0, 'height' => 0, 'mime' => '', 'url' => $url,
-            'thumbnail_url' => $baseUrl . '/' . $directory . '/thumb/' . $variant,
-            'medium_url' => $baseUrl . '/' . $directory . '/medium/' . $variant,
+            'thumbnail_url' => $baseUrl . '/' . $directory . '/thumb/' . $variant . '?v=' . $version,
+            'medium_url' => $baseUrl . '/' . $directory . '/medium/' . $variant . '?v=' . $version,
         ];
     }
     foreach ($folders as &$folder) usort($folder['files'], static fn(array $a, array $b): int => strnatcasecmp($a['name'], $b['name']));
@@ -229,6 +231,7 @@ $nextOrdinal = $articles ? max(array_map('intval', array_keys($articles))) + 1 :
                 <?php if ($dbError !== ''): ?><div class="alert alert-warning"><?= article_assets_esc($dbError) ?></div><?php endif; ?>
                 <?php if (!$isLocalArticleAssets && !empty($media['fallback'])): ?><div class="alert alert-info">Using the local development article asset directory.</div><?php endif; ?>
                 <?php if (!empty($_GET['asset_saved'])): ?><div class="alert alert-success">Asset renamed to <strong><?= article_assets_esc($_GET['asset_saved']) ?></strong>.</div><?php endif; ?>
+                <?php if (!empty($_GET['asset_replaced'])): ?><div class="alert alert-success">Image <strong><?= article_assets_esc($_GET['asset_replaced']) ?></strong> was replaced together with its medium and thumbnail versions.</div><?php endif; ?>
                 <?php if (!empty($_GET['asset_error'])): ?><div class="alert alert-danger"><?= article_assets_esc($_GET['asset_error']) ?></div><?php endif; ?>
                 <?php if (!empty($_GET['asset_warning'])): ?><div class="alert alert-warning"><?= article_assets_esc($_GET['asset_warning']) ?></div><?php endif; ?>
 
@@ -330,10 +333,33 @@ $nextOrdinal = $articles ? max(array_map('intval', array_keys($articles))) + 1 :
                         <div><dt>File size</dt><dd data-modal-size></dd></div>
                         <div><dt>Last modified</dt><dd data-modal-modified></dd></div>
                     </dl>
+                    <div class="article-asset-replace mb-4">
+                        <label class="form-label" for="asset-replacement-image">Change image</label>
+                        <input class="form-control" id="asset-replacement-image" type="file" accept=".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif" data-modal-replacement>
+                        <div class="form-hint text-secondary mt-2">The filename stays unchanged so article references remain valid. The original, medium, and thumbnail files will all be replaced.</div>
+                        <div class="progress mt-3 d-none" data-replace-progress-wrap><div class="progress-bar" style="width:0" data-replace-progress></div></div>
+                        <div class="small text-secondary mt-2 d-none" data-replace-status></div>
+                        <button class="btn btn-warning w-100 mt-3" type="button" data-modal-replace disabled>Replace image</button>
+                    </div>
                     <div class="mt-auto d-grid gap-2">
-                        <button class="btn btn-primary" type="submit">Save changes</button>
+                        <button class="btn btn-primary" type="submit">Save filename</button>
                     </div>
                 </form>
+            </div>
+            <div class="article-asset-confirm" data-replace-confirm hidden>
+                <button class="article-asset-confirm__backdrop" type="button" data-replace-confirm-cancel aria-label="Cancel image replacement"></button>
+                <section class="article-asset-confirm__dialog" role="dialog" aria-modal="true" aria-labelledby="replace-confirm-title" aria-describedby="replace-confirm-description">
+                    <div class="article-asset-confirm__icon" aria-hidden="true">!</div>
+                    <div class="article-asset-confirm__content">
+                        <h2 class="article-asset-confirm__title" id="replace-confirm-title">Replace this image?</h2>
+                        <p class="article-asset-confirm__description" id="replace-confirm-description">The existing original, medium, and thumbnail files will be replaced after the new versions are ready.</p>
+                        <div class="article-asset-confirm__filename" data-replace-confirm-name></div>
+                    </div>
+                    <div class="article-asset-confirm__actions">
+                        <button class="btn btn-outline-secondary" type="button" data-replace-confirm-cancel>Cancel</button>
+                        <button class="btn btn-warning" type="button" data-replace-confirm-submit>Replace image</button>
+                    </div>
+                </section>
             </div>
         </div>
     </div>
@@ -503,6 +529,127 @@ document.querySelectorAll('[data-href]').forEach(function (row) {
     const lightbox = document.getElementById('article-asset-lightbox');
     const lightboxImage = lightbox.querySelector('[data-lightbox-image]');
     const lightboxLoading = lightbox.querySelector('[data-lightbox-loading]');
+    const metadataForm = modal.querySelector('.article-asset-modal__metadata');
+    const replaceInput = modal.querySelector('[data-modal-replacement]');
+    const replaceButton = modal.querySelector('[data-modal-replace]');
+    const replaceProgressWrap = modal.querySelector('[data-replace-progress-wrap]');
+    const replaceProgress = modal.querySelector('[data-replace-progress]');
+    const replaceStatus = modal.querySelector('[data-replace-status]');
+    const replaceConfirm = document.querySelector('[data-replace-confirm]');
+    const replaceConfirmName = replaceConfirm.querySelector('[data-replace-confirm-name]');
+    const replaceConfirmSubmit = replaceConfirm.querySelector('[data-replace-confirm-submit]');
+    const replacementChunkSize = 512 * 1024;
+    let replaceConfirmResolve = null;
+
+    function closeReplacementConfirmation(confirmed) {
+        if (replaceConfirm.hidden) return;
+        replaceConfirm.hidden = true;
+        document.removeEventListener('keydown', replacementConfirmationKeydown, true);
+        const resolve = replaceConfirmResolve;
+        replaceConfirmResolve = null;
+        if (resolve) resolve(confirmed);
+        replaceButton.focus();
+    }
+
+    function replacementConfirmationKeydown(event) {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            closeReplacementConfirmation(false);
+            return;
+        }
+        if (event.key === 'Tab') {
+            const focusable = Array.from(replaceConfirm.querySelectorAll('.article-asset-confirm__dialog button:not([disabled])'));
+            if (!focusable.length) return;
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        }
+    }
+
+    function requestReplacementConfirmation(filename) {
+        if (replaceConfirmResolve) return Promise.resolve(false);
+        replaceConfirmName.textContent = filename;
+        replaceConfirm.hidden = false;
+        document.addEventListener('keydown', replacementConfirmationKeydown, true);
+        window.requestAnimationFrame(function () { replaceConfirmSubmit.focus(); });
+        return new Promise(function (resolve) { replaceConfirmResolve = resolve; });
+    }
+
+    replaceConfirm.querySelectorAll('[data-replace-confirm-cancel]').forEach(function (button) {
+        button.addEventListener('click', function () { closeReplacementConfirmation(false); });
+    });
+    replaceConfirmSubmit.addEventListener('click', function () { closeReplacementConfirmation(true); });
+
+    function renderReplacement(file, maxWidth, mime, quality) {
+        return new Promise(function (resolve, reject) {
+            const source = new Image();
+            const objectUrl = URL.createObjectURL(file);
+            source.onload = function () {
+                const scale = Math.min(1, maxWidth / source.naturalWidth);
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(source.naturalWidth * scale));
+                canvas.height = Math.max(1, Math.round(source.naturalHeight * scale));
+                const context = canvas.getContext('2d');
+                if (mime === 'image/jpeg') {
+                    context.fillStyle = '#ffffff';
+                    context.fillRect(0, 0, canvas.width, canvas.height);
+                }
+                context.drawImage(source, 0, 0, canvas.width, canvas.height);
+                URL.revokeObjectURL(objectUrl);
+                canvas.toBlob(function (blob) {
+                    blob ? resolve(blob) : reject(new Error('The replacement image could not be processed.'));
+                }, mime, quality);
+            };
+            source.onerror = function () {
+                URL.revokeObjectURL(objectUrl);
+                reject(new Error('The replacement image could not be read.'));
+            };
+            source.src = objectUrl;
+        });
+    }
+
+    function replacementOriginal(file, targetName) {
+        const extension = (targetName.split('.').pop() || '').toLowerCase();
+        const targetMime = extension === 'jpg' || extension === 'jpeg'
+            ? 'image/jpeg'
+            : extension === 'png'
+                ? 'image/png'
+                : extension === 'webp'
+                    ? 'image/webp'
+                    : extension === 'gif'
+                        ? 'image/gif'
+                        : '';
+        if (!targetMime) return Promise.reject(new Error('This asset format cannot be replaced.'));
+        if (targetMime === 'image/gif') {
+            return file.type === targetMime
+                ? Promise.resolve(file)
+                : Promise.reject(new Error('A GIF asset must be replaced with another GIF.'));
+        }
+        if (file.type === targetMime) return Promise.resolve(file);
+        return renderReplacement(file, Number.MAX_SAFE_INTEGER, targetMime, .92);
+    }
+
+    async function sendReplacementBlob(blob, details, onProgress) {
+        const total = Math.max(1, Math.ceil(blob.size / replacementChunkSize));
+        for (let index = 0; index < total; index++) {
+            const data = new FormData();
+            Object.entries(details).forEach(function (entry) { data.append(entry[0], entry[1]); });
+            data.append('chunk_index', String(index));
+            data.append('chunk_total', String(total));
+            data.append('chunk', blob.slice(index * replacementChunkSize, Math.min(blob.size, (index + 1) * replacementChunkSize)), 'chunk.bin');
+            const response = await fetch('/article-assets/upload-chunk', {method: 'POST', body: data});
+            const result = await response.json().catch(function () { return {ok: false, message: 'Upload server returned an invalid response.'}; });
+            if (!response.ok || !result.ok) throw new Error(result.message || 'Replacement upload failed.');
+            onProgress(index + 1, total);
+        }
+    }
 
     function greatestCommonDivisor(a, b) {
         while (b) [a, b] = [b, a % b];
@@ -540,6 +687,12 @@ document.querySelectorAll('[data-href]').forEach(function (row) {
         modal.querySelector('[data-modal-ratio]').textContent = ratio;
         modal.querySelector('[data-modal-size]').textContent = asset.size;
         modal.querySelector('[data-modal-modified]').textContent = asset.modified;
+        replaceInput.value = '';
+        replaceButton.disabled = true;
+        replaceProgressWrap.classList.add('d-none');
+        replaceProgress.style.width = '0';
+        replaceStatus.className = 'small text-secondary mt-2 d-none';
+        replaceStatus.textContent = '';
     }
 
     function showLightbox(index) {
@@ -567,6 +720,85 @@ document.querySelectorAll('[data-href]').forEach(function (row) {
     });
     document.querySelectorAll('[data-asset-lightbox]').forEach(function (trigger) {
         trigger.addEventListener('click', function () { showLightbox(Number(trigger.dataset.assetLightbox || 0)); });
+    });
+    replaceInput.addEventListener('change', function () {
+        replaceButton.disabled = !(replaceInput.files && replaceInput.files.length);
+    });
+    replaceButton.addEventListener('click', async function () {
+        const file = replaceInput.files && replaceInput.files[0];
+        const asset = articleAssets[detailIndex];
+        if (!file || !asset) return;
+        if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
+            replaceStatus.className = 'small text-danger mt-2';
+            replaceStatus.textContent = 'Choose a JPG, PNG, WebP, or GIF image.';
+            return;
+        }
+        if (file.size > 25 * 1024 * 1024) {
+            replaceStatus.className = 'small text-danger mt-2';
+            replaceStatus.textContent = 'The replacement image exceeds the 25 MB limit.';
+            return;
+        }
+        if (!await requestReplacementConfirmation(asset.name)) return;
+
+        replaceButton.disabled = true;
+        replaceInput.disabled = true;
+        replaceProgressWrap.classList.remove('d-none');
+        replaceStatus.className = 'small text-secondary mt-2';
+        replaceStatus.textContent = 'Preparing replacement image…';
+
+        try {
+            const original = await replacementOriginal(file, asset.name);
+            const medium = await renderReplacement(file, 1600, 'image/webp', .82);
+            const thumb = await renderReplacement(file, 480, 'image/webp', .72);
+            const dot = asset.name.lastIndexOf('.');
+            const variantName = (dot > 0 ? asset.name.slice(0, dot) : asset.name) + '.webp';
+            const uploadId = Array.from(crypto.getRandomValues(new Uint8Array(16)), function (byte) { return byte.toString(16).padStart(2, '0'); }).join('');
+            const variants = [
+                {blob: original, variant: 'original', filename: asset.name},
+                {blob: medium, variant: 'medium', filename: variantName},
+                {blob: thumb, variant: 'thumb', filename: variantName}
+            ];
+            const totalChunks = variants.reduce(function (sum, item) {
+                return sum + Math.max(1, Math.ceil(item.blob.size / replacementChunkSize));
+            }, 0);
+            let completedChunks = 0;
+
+            for (const item of variants) {
+                replaceStatus.textContent = `Uploading ${item.variant} version…`;
+                await sendReplacementBlob(item.blob, {
+                    csrf_token: metadataForm.querySelector('[name="csrf_token"]').value,
+                    ordinal: metadataForm.querySelector('[name="ordinal"]').value,
+                    upload_id: uploadId,
+                    operation: 'replace',
+                    old_name: asset.name,
+                    variant: item.variant,
+                    filename: item.filename
+                }, function (done) {
+                    replaceProgress.style.width = `${Math.round((completedChunks + done) / totalChunks * 100)}%`;
+                });
+                completedChunks += Math.max(1, Math.ceil(item.blob.size / replacementChunkSize));
+            }
+
+            replaceStatus.textContent = 'Installing replacement…';
+            const finalize = new FormData();
+            finalize.append('csrf_token', metadataForm.querySelector('[name="csrf_token"]').value);
+            finalize.append('ordinal', metadataForm.querySelector('[name="ordinal"]').value);
+            finalize.append('old_name', asset.name);
+            finalize.append('upload_id', uploadId);
+            const response = await fetch('/article-assets/replace', {method: 'POST', body: finalize});
+            const result = await response.json().catch(function () { return {ok: false, message: 'Replace server returned an invalid response.'}; });
+            if (!response.ok || !result.ok) throw new Error(result.message || 'Image replacement failed.');
+
+            replaceProgress.style.width = '100%';
+            replaceStatus.textContent = 'Image replaced successfully.';
+            const ordinal = metadataForm.querySelector('[name="ordinal"]').value;
+            window.location.href = `/article-assets?ordinal=${encodeURIComponent(ordinal)}&asset_replaced=${encodeURIComponent(asset.name)}`;
+        } catch (error) {
+            replaceStatus.className = 'small text-danger mt-2';
+            replaceStatus.textContent = error.message || 'Image replacement failed.';
+            replaceButton.disabled = false;
+            replaceInput.disabled = false;
+        }
     });
     modal.querySelector('[data-modal-prev]').addEventListener('click', function () { showAsset(detailIndex - 1); });
     modal.querySelector('[data-modal-next]').addEventListener('click', function () { showAsset(detailIndex + 1); });

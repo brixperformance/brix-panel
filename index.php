@@ -234,6 +234,7 @@ $routes = [
 		'/shop/pricing' => 'shop_pricing',
 		'/shop/referrals' => 'shop_referrals',
 		'/article-assets/rename' => 'article_asset_rename',
+		'/article-assets/replace' => 'article_asset_replace',
 		'/article-assets/upload' => 'article_asset_upload',
 		'/article-assets/upload-chunk' => 'article_asset_upload_chunk',
 	],
@@ -299,6 +300,9 @@ switch ($action) {
 		break;
 	case 'article_asset_rename':
 		run_controller('/application/controllers/article-assets/RenameController.php');
+		break;
+	case 'article_asset_replace':
+		run_controller('/application/controllers/article-assets/ReplaceController.php');
 		break;
 	case 'article_asset_upload':
 		run_controller('/application/controllers/article-assets/UploadController.php');

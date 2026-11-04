@@ -37,6 +37,10 @@ $folder = $root . DIRECTORY_SEPARATOR . $directory;
 if (!is_dir($folder) && !mkdir($folder, 0775, true)) {
     article_asset_upload_redirect('/article-assets', 'asset_error', 'The asset folder could not be created.');
 }
+@chmod($folder, 0777);
+if (!is_writable($folder)) {
+    article_asset_upload_redirect($redirect, 'asset_error', 'The article asset folder is not writable.');
+}
 
 $uploads = $_FILES['assets'] ?? null;
 $uploaded = 0;
