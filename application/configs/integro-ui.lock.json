@@ -1,14 +1,14 @@
 {
-    "version": "0.8.1",
+    "version": "0.9.0",
     "integrity": {
-        "integro.css": "sha384-XzHi6rmV9PXGEwG/gR0jkgcLAxyszj5qOWY/yOdVv0FYL0Y5FlMIQPvoJbrAPIDk",
+        "integro.css": "sha384-WC9JiG92wyGZlH7uELMRF+gi30K22KnZSjEBTK8fwyRaCcdKIhHRmEtMRgqz0YVL",
         "admin.css": "sha384-yM36fY5xuLCuGarPczVVrBYkhq7GAN0JWoi+1oWijOEU6hSiSHKpv3CgsJCLbF1d",
-        "extended.css": "sha384-WUqKndZYET7WDHYeq9ESa4Soe63wEgK3p8Z2clMXFA+CdHwtP51DQ0A9IlDoNgUO",
+        "extended.css": "sha384-OBrgcI4yBWSw0aVPQOV0eITJgtZDael2G43NVFdcfS73bv9mUuUFdJQl1Zsbn+nV",
         "vendor/quill/quill.core.css": "sha384-112VRN7W5CexZ086Terwigl6EDYK7nHZnD6gvhLI1BXzqbAlkby22ld9nBMTWamj",
-        "integro.js": "sha384-wKROvVzyZbtkU4PecsYqvMAP5aJ1kon1zdM8RBaNCwr3xF//lh2oDOJKohS4BQli",
+        "integro.js": "sha384-pZJSz+e2rHU9mkchBQRFcW7COwMTS0JZJiFxNy3Bn+CIzf0qa0vOupvb0bhyHw88",
         "admin.js": "sha384-C8GgOKHEMEtXkrqYBlrSajmGC/vOqP6d6FSQ1EJSzW0tRV/d/opHjLu8JZ5jBAw1",
         "workflows.js": "sha384-bmd1LlqrzLIf2QaJyQ2NYxEMbxwjHu3iyVbZwZZKjhntfPIFGj5tLGiGxxnWr3SO",
-        "extended.js": "sha384-sX5AaXn7bZiIdZVekTuxUC3svaenOR0vhka52igdf5aU1DezXlAe5ZkW0a7k1+Pj",
+        "extended.js": "sha384-K6Wy/Cqe+qnbc66TvLHsGDOtnnDZT4FsHjdXs8mehimG3nxeaDMDJg1hCZgSmLgE",
         "vendor/quill/quill.js": "sha384-utBUCeG4SYaCm4m7GQZYr8Hy8Fpy3V4KGjBZaf4WTKOcwhCYpt/0PfeEe3HNlwx8",
         "fonts/Geist-VariableFont_wght.ttf": "sha384-QqTO24WYmRqaUgtDySaeKGGB0p+mPbdZ7S3HGujqt5LCzfTuxfWbzu5pn420eYBD"
     }
