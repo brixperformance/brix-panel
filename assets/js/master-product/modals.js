@@ -4,24 +4,6 @@
     const createForm = document.getElementById('create-product-form');
     const editForm = document.getElementById('edit-product-form');
 
-    function bindFitmentSearch(searchInput, selectEl) {
-        if (!searchInput || !selectEl) {
-            return;
-        }
-
-        const options = Array.from(selectEl.options).map((option) => ({
-            option,
-            text: option.text.toLowerCase(),
-        }));
-
-        searchInput.addEventListener('input', () => {
-            const query = searchInput.value.trim().toLowerCase();
-            options.forEach(({ option, text }) => {
-                option.hidden = query !== '' && !text.includes(query);
-            });
-        });
-    }
-
     function setSelectedValues(selectEl, values) {
         const selectedValues = new Set(values.map((value) => String(value)));
         Array.from(selectEl.options).forEach((option) => {
@@ -32,34 +14,27 @@
     if (createModal && createForm) {
         const addBtn = document.getElementById('add-new-btn');
         const cancelBtn = document.getElementById('cancel-create-product-btn');
-        const searchInput = document.getElementById('create-product-car-search');
         const selectEl = document.getElementById('create-product-cars');
 
-        bindFitmentSearch(searchInput, selectEl);
 
         addBtn?.addEventListener('click', () => {
             createForm.reset();
             document.getElementById('create-product-active').checked = true;
-            if (searchInput) {
-                searchInput.value = '';
-            }
             Array.from(selectEl.options).forEach((option) => {
                 option.hidden = false;
                 option.selected = false;
             });
-            createModal.classList.add('visible');
+            Panel.open(createModal);
         });
 
         cancelBtn?.addEventListener('click', () => {
-            createModal.classList.remove('visible');
+            Panel.close(createModal);
         });
     }
 
     if (editModal && editForm) {
         const cancelBtn = document.getElementById('cancel-edit-product-btn');
-        const searchInput = document.getElementById('edit-product-car-search');
         const selectEl = document.getElementById('edit-product-cars');
-        bindFitmentSearch(searchInput, selectEl);
 
         document.querySelectorAll('.edit-product-button').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -80,9 +55,6 @@
                 document.getElementById('edit-product-pcd-holes').value = btn.dataset.pcdHoles || '';
                 document.getElementById('edit-product-weight').value = btn.dataset.weightGrams || '';
 
-                if (searchInput) {
-                    searchInput.value = '';
-                }
                 Array.from(selectEl.options).forEach((option) => {
                     option.hidden = false;
                 });
@@ -92,12 +64,12 @@
                     .map((value) => value.trim())
                     .filter(Boolean);
                 setSelectedValues(selectEl, fitmentIds);
-                editModal.classList.add('visible');
+                Panel.open(editModal);
             });
         });
 
         cancelBtn?.addEventListener('click', () => {
-            editModal.classList.remove('visible');
+            Panel.close(editModal);
         });
     }
 })();

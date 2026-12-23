@@ -1,4 +1,5 @@
 <?php
+
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
@@ -6,7 +7,8 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 require_once __DIR__ . '/../models/Execute.php';
 require_once __DIR__ . '/../models/View.php';
 
-$config = require_once __DIR__ . '/../configs/database.php';
+require_once __DIR__ . '/../configs/database.php';
+$config = get_database_config('shop');
 
 $view = new AdminView($config);
 

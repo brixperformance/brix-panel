@@ -1,4 +1,5 @@
 <?php
+
 require_once __DIR__ . '/../Execute.php';
 
 class MasterProvinceView
@@ -53,7 +54,14 @@ class MasterProvinceView
     public function getAllIslands(): array
     {
         return $this->exec->executeSelect(
-            "SELECT msi_code, msi_name FROM ms_island WHERE msi_active_status = 'Y' ORDER BY msi_name ASC",
+            "
+                SELECT
+                    msi_code,
+                    msi_name
+                FROM ms_island
+                WHERE msi_active_status = 'Y'
+                ORDER BY msi_name ASC
+            ",
             [],
             'all'
         );

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/configs/article_media.php';
-require_once dirname(__DIR__, 2) . '/configs/csrf.php';
+require_once dirname(__DIR__, 2) . '/helpers/Session.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || empty($_SESSION['logged_in'])) {
     http_response_code(405);
@@ -15,9 +15,16 @@ $oldName = basename(trim((string) ($_POST['old_name'] ?? '')));
 $newName = basename(trim((string) ($_POST['new_name'] ?? '')));
 $redirect = '/article-assets?ordinal=' . rawurlencode($ordinal);
 
-if (!csrf_verify(trim((string) ($_POST['csrf_token'] ?? '')))) {
-    header('Location: ' . $redirect . '&asset_error=' . rawurlencode('Your session expired. Please try again.'), true, 303);
+$finish = static function (bool $saved, string $message) use ($redirect): void
+{
+    panel_form_result($saved, $message);
+    $key = $saved ? 'asset_saved' : 'asset_error';
+    header('Location: ' . $redirect . '&' . $key . '=' . rawurlencode($message), true, 303);
     exit;
+};
+
+if (!csrf_verify(trim((string) ($_POST['csrf_token'] ?? '')))) {
+    $finish(false, 'Your session expired. Please try again.');
 }
 
 $config = get_article_media_config();
@@ -44,8 +51,7 @@ if ($remoteStorage && preg_match('/^\d{1,6}$/', $ordinal) && $oldName !== '' && 
     }
     $key = article_media_remote_command(implode(' && ', $commands)) ? 'asset_saved' : 'asset_error';
     $message = $key === 'asset_saved' ? $newName : 'The remote asset could not be renamed.';
-    header('Location: ' . $redirect . '&' . $key . '=' . rawurlencode($message), true, 303);
-    exit;
+    $finish($key === 'asset_saved', $message);
 }
 $root = realpath((string) ($config['root'] ?? ''));
 if ($root === false || !is_readable($root)) {
@@ -54,8 +60,7 @@ if ($root === false || !is_readable($root)) {
 }
 
 if (!preg_match('/^\d{1,6}$/', $ordinal) || $oldName === '' || !$validName || $root === false) {
-    header('Location: ' . $redirect . '&asset_error=' . rawurlencode('The new filename is invalid.'), true, 303);
-    exit;
+    $finish(false, 'The new filename is invalid.');
 }
 
 $folder = realpath($root . DIRECTORY_SEPARATOR . $directory);
@@ -81,9 +86,7 @@ if ($source === false || !is_file($source) || !str_starts_with($source, $folderP
             @rename($variantSource, $variantTarget);
         }
     }
-    header('Location: ' . $redirect . '&asset_saved=' . rawurlencode($newName), true, 303);
-    exit;
+    $finish(true, $newName);
 }
 
-header('Location: ' . $redirect . '&asset_error=' . rawurlencode($message), true, 303);
-exit;
+$finish(false, $message);

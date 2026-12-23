@@ -2,7 +2,7 @@
     const root = document.getElementById('activity-comparison');
     if (!root) return;
 
-    const colors = ['#206bc4', '#f59f00'];
+    const colors = ['var(--iu-primary)', 'var(--iu-success)'];
     const periodEl = document.getElementById('comparison-period');
     const metricEl = document.getElementById('comparison-metric');
     const noteEl = document.getElementById('comparison-period-note');
@@ -67,41 +67,27 @@
             </div>`;
         }).join('');
 
-        if (chart) {
-            chart.destroy();
-            chart = null;
-        }
-        if (!hasData || !window.ApexCharts) return;
-
-        chart = new ApexCharts(chartEl, {
-            chart: { type: 'line', height: 320, toolbar: { show: false }, fontFamily: 'inherit', animations: { enabled: false } },
-            series: payload.series.map(item => ({ name: item.label, data: item.values })),
-            xaxis: { categories: payload.axis, labels: { rotate: payload.granularity === 'hour' ? -45 : -35 } },
-            yaxis: { min: 0, forceNiceScale: true, title: { text: metricEl.options[metricEl.selectedIndex].text } },
-            colors,
-            dataLabels: { enabled: false },
-            stroke: { curve: 'smooth', width: 2 },
-            markers: { size: 3, hover: { size: 5 } },
-            legend: { position: 'top', horizontalAlign: 'left' },
-            grid: { strokeDashArray: 4 },
-            tooltip: {
-                shared: true,
-                intersect: false,
-                custom({ dataPointIndex }) {
-                    const lines = payload.series.map((item, index) => {
-                        const actual = item.dates[dataPointIndex];
-                        const value = item.values[dataPointIndex];
-                        if (actual === null || value === null) return '';
-                        return `<div class="apexcharts-tooltip-series-group apexcharts-active" style="display:flex">
-                            <span class="apexcharts-tooltip-marker" style="background:${colors[index]}"></span>
-                            <div><strong>${escapeHtml(item.label)}</strong><br>${escapeHtml(formatActualPoint(actual, payload.granularity))} WIB: ${Number(value).toLocaleString()}</div>
-                        </div>`;
-                    }).join('');
-                    return `<div class="apexcharts-tooltip-title">${escapeHtml(payload.axis[dataPointIndex])}</div>${lines}`;
-                },
-            },
+        if (!hasData) return;
+        IntegroUI.init(chartEl);
+        IntegroUI.get(chartEl).set({
+            labels: payload.axis,
+            series: payload.series.map((series,index) => ({
+                name: series.label, values: series.values, color: colors[index]
+            }))
         });
-        chart.render();
+        // Keep the actual dates for aligned comparison periods.
+        const plot = chartEl.querySelector('.iu-plot');
+        const dates = document.createElement('small');
+        dates.className = 'iu-muted';
+        chartEl.querySelector('.iu-readout').after(dates);
+        const showDates = () => {
+            const i = Number(plot.querySelector('[aria-valuenow]')?.getAttribute('aria-valuenow'));
+            dates.textContent = payload.series.map(item => item.dates[i] ? formatActualPoint(item.dates[i], payload.granularity) : '').filter(Boolean).join(' · ');
+        };
+        showDates();
+        const observer = new MutationObserver(showDates);
+        observer.observe(plot, {subtree: true, childList: true, attributes: true, attributeFilter: ['aria-valuenow']});
+        chart = {destroy() { observer.disconnect(); dates.remove(); }};
     }
 
     async function loadComparison() {
@@ -118,7 +104,7 @@
         summariesEl.innerHTML = '';
         loadingEl.classList.remove('d-none');
         emptyEl.classList.add('d-none');
-        const params = new URLSearchParams({ period: periodEl.value, metric: metricEl.value });
+        const params = new URLSearchParams({ period: periodEl.value, metric: metricEl.value, traffic: root.dataset.traffic || 'human' });
         if (root.dataset.pagePath) params.set('page_path', root.dataset.pagePath);
 
         try {

@@ -7,6 +7,9 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 }
 
 define('BASE_PATH', __DIR__);
+define('VIEW_PATH', BASE_PATH . '/application/views');
+require_once BASE_PATH . '/application/helpers/Pagination.php';
+require_once BASE_PATH . '/application/helpers/Response.php';
 
 function normalize_public_path(string $path): string
 {
@@ -27,7 +30,7 @@ function is_safe_public_file(string $path, string $baseDir): bool
 
 	return $baseReal !== false
 		&& $pathReal !== false
-		&& strncmp($pathReal, $baseReal, strlen($baseReal)) === 0;
+		&& str_starts_with($pathReal, $baseReal . DIRECTORY_SEPARATOR);
 }
 
 function try_public_file(string $path, string $baseDir): ?string
@@ -115,7 +118,6 @@ function try_serve_public_asset(string $requestPath): void
 	$mounts = [
 		'/brix-prd-assets' => dirname(BASE_PATH) . '/brix-prd/assets',
 		'/assets' => BASE_PATH . '/assets',
-		'/preview' => BASE_PATH . '/preview',
 		'/uploads' => BASE_PATH . '/uploads',
 	];
 	$singleFiles = [
@@ -135,6 +137,12 @@ function try_serve_public_asset(string $requestPath): void
 			$file = resolve_public_file($baseDir, $subPath === false ? '/' : $subPath);
 
 			if ($file !== null) {
+				// Public stylesheets use root-relative URLs for some navbar and footer icons.
+				if ($prefix === '/brix-prd-assets' && pathinfo($file, PATHINFO_EXTENSION) === 'css') {
+					header('Content-Type: text/css; charset=UTF-8');
+					echo str_replace('/assets/images/', '/brix-prd-assets/images/', file_get_contents($file));
+					exit;
+				}
 				send_public_file($file);
 			}
 
@@ -266,34 +274,34 @@ switch ($action) {
 		run_controller('/application/controllers/LogoutController.php');
 		break;
 	case 'login_form':
-		require BASE_PATH . '/pages/login.php';
+		require VIEW_PATH . '/login.php';
 		break;
 	case 'login_action':
 		run_controller('/application/controllers/AuthController.php');
 		break;
 	case 'dashboard':
-		require BASE_PATH . '/pages/dashboard.php';
+		require VIEW_PATH . '/dashboard.php';
 		break;
 	case 'master_article':
-		require BASE_PATH . '/pages/writer/master-article.php';
+		require VIEW_PATH . '/writer/master-article.php';
 		break;
 	case 'master_article_create':
-		require BASE_PATH . '/pages/writer/master-article-create.php';
+		require VIEW_PATH . '/writer/master-article-create.php';
 		break;
 	case 'master_article_update':
-		require BASE_PATH . '/pages/writer/master-article-update.php';
+		require VIEW_PATH . '/writer/master-article-update.php';
 		break;
 	case 'master_article_status':
 		run_controller('/application/controllers/master-article/StatusController.php');
 		break;
 	case 'master_article_preview':
-		require BASE_PATH . '/pages/writer/master-article-preview.php';
+		require VIEW_PATH . '/writer/master-article-preview.php';
 		break;
 	case 'master_article_next_code':
 		run_controller('/application/controllers/master-article/NextCodeController.php');
 		break;
 	case 'article_assets':
-		require BASE_PATH . '/pages/writer/article-assets.php';
+		require VIEW_PATH . '/writer/article-assets.php';
 		break;
 	case 'article_asset_thumbnail':
 		run_controller('/application/controllers/article-assets/ThumbnailController.php');
@@ -311,16 +319,16 @@ switch ($action) {
 		run_controller('/application/controllers/article-assets/ChunkUploadController.php');
 		break;
 	case 'master_brand':
-		require BASE_PATH . '/pages/data-hub/master-brand.php';
+		require VIEW_PATH . '/data-hub/master-brand.php';
 		break;
 	case 'master_car':
-		require BASE_PATH . '/pages/data-hub/master-car.php';
+		require VIEW_PATH . '/data-hub/master-car.php';
 		break;
 	case 'master_distributor':
-		require BASE_PATH . '/pages/data-hub/master-distributor.php';
+		require VIEW_PATH . '/data-hub/master-distributor.php';
 		break;
 	case 'master_product':
-		require BASE_PATH . '/pages/data-hub/master-product.php';
+		require VIEW_PATH . '/data-hub/master-product.php';
 		break;
 	case 'api_address_search':
 		run_controller('/application/controllers/shipping/AddressSearchController.php');
@@ -332,37 +340,37 @@ switch ($action) {
 		run_controller('/application/controllers/shipping/QuoteController.php');
 		break;
 	case 'shop_dashboard':
-		require BASE_PATH . '/pages/shop/dashboard.php';
+		require VIEW_PATH . '/shop/dashboard.php';
 		break;
 	case 'shop_orders':
-		require BASE_PATH . '/pages/shop/orders.php';
+		require VIEW_PATH . '/shop/orders.php';
 		break;
 	case 'shop_customers':
-		require BASE_PATH . '/pages/shop/customers.php';
+		require VIEW_PATH . '/shop/customers.php';
 		break;
 	case 'shop_order_preview':
-		require BASE_PATH . '/pages/shop/order-preview.php';
+		require VIEW_PATH . '/shop/order-preview.php';
 		break;
 	case 'shop_order_download':
-		require BASE_PATH . '/pages/shop/order-download.php';
+		require VIEW_PATH . '/shop/order-download.php';
 		break;
 	case 'shop_pricing':
-		require BASE_PATH . '/pages/shop/pricing.php';
+		require VIEW_PATH . '/shop/pricing.php';
 		break;
 	case 'shop_referrals':
-		require BASE_PATH . '/pages/shop/referrals.php';
+		require VIEW_PATH . '/shop/referrals.php';
 		break;
 	case 'user_activity':
-		require BASE_PATH . '/pages/analytics/user-activity.php';
+		require VIEW_PATH . '/analytics/user-activity.php';
 		break;
 	case 'page_events':
-		require BASE_PATH . '/pages/analytics/page-events.php';
+		require VIEW_PATH . '/analytics/page-events.php';
 		break;
 	case 'page_event_detail':
-		require BASE_PATH . '/pages/analytics/page-event-detail.php';
+		require VIEW_PATH . '/analytics/page-event-detail.php';
 		break;
 	case 'page_event_log':
-		require BASE_PATH . '/pages/analytics/page-event-log.php';
+		require VIEW_PATH . '/analytics/page-event-log.php';
 		break;
 	case 'api_user_activity_timeline':
 		run_controller('/application/controllers/analytics/UserActivityTimelineController.php');

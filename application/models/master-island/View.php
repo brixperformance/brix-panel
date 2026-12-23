@@ -1,4 +1,5 @@
 <?php
+
 require_once __DIR__ . '/../Execute.php';
 
 class MasterIslandView
@@ -26,7 +27,14 @@ class MasterIslandView
 
     public function getIslandData(string $search = '', int $offset = 0, int $limit = 15): array
     {
-        $sql    = "SELECT msi_code, msi_name, msi_active_status FROM ms_island WHERE 1=1";
+        $sql    = "
+            SELECT
+                msi_code,
+                msi_name,
+                msi_active_status
+            FROM ms_island
+            WHERE 1=1
+        ";
         $params = [];
 
         if ($search !== '') {
@@ -43,7 +51,14 @@ class MasterIslandView
     public function getAllIslands(): array
     {
         return $this->exec->executeSelect(
-            "SELECT msi_code, msi_name FROM ms_island WHERE msi_active_status = 'Y' ORDER BY msi_name ASC",
+            "
+                SELECT
+                    msi_code,
+                    msi_name
+                FROM ms_island
+                WHERE msi_active_status = 'Y'
+                ORDER BY msi_name ASC
+            ",
             [],
             'all'
         );

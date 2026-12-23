@@ -111,7 +111,9 @@ function article_media_uses_remote_storage(): bool
 function article_media_remote_command(string $remoteCommand, string $stdinFile = ''): bool
 {
     $command = 'ssh -o BatchMode=yes -o ConnectTimeout=8 brix@72.61.215.175 ' . escapeshellarg($remoteCommand);
-    if ($stdinFile !== '') $command .= ' < ' . escapeshellarg($stdinFile);
+    if ($stdinFile !== '') {
+        $command .= ' < ' . escapeshellarg($stdinFile);
+    }
     exec($command . ' 2>/dev/null', $output, $status);
     return $status === 0;
 }

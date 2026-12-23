@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 ini_set('display_errors', '0');
 
-require_once __DIR__ . '/../../configs/json_response.php';
+require_once __DIR__ . '/../../helpers/Response.php';
 require_once __DIR__ . '/../../configs/env_loader.php';
 require_once __DIR__ . '/../../configs/biteship.php';
-require_once __DIR__ . '/../../configs/string_utils.php';
-require_once __DIR__ . '/../../models/BiteshipClient.php';
+require_once __DIR__ . '/../../helpers/Utils.php';
+require_once __DIR__ . '/../../services/BiteshipClient.php';
 
 $query = trim((string) ($_GET['q'] ?? ''));
 if (app_string_length($query) < 3) {

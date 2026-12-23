@@ -1,4 +1,5 @@
 <?php
+
 require_once __DIR__ . '/../Execute.php';
 
 class MasterDealerView
@@ -36,7 +37,7 @@ class MasterDealerView
             SELECT
                 msd.msd_code AS dealer_code,
                 msd.msd_name AS dealer_name,
-                CASE 
+                CASE
                     WHEN msd.msd_type = 'R' THEN 'Regular'
                     WHEN msd.msd_type = 'O' THEN 'Online'
                     ELSE '-'
@@ -64,7 +65,7 @@ class MasterDealerView
     public function getDealerRowById($id)
     {
         $sql = "
-            SELECT 
+            SELECT
                 msd.msd_code      AS dealer_code,
                 msd.msd_name      AS dealer_name,
                 msd.msd_contact   AS dealer_contact,
@@ -73,12 +74,11 @@ class MasterDealerView
                 msd.msd_map_embed AS dealer_map,
                 DATE_FORMAT(msd.msd_join_date, '%Y-%m-%d') AS dealer_join_date,
                 msd.msd_status    AS dealer_status
-            FROM 
-                ms_dealer msd
-            WHERE 
-                msd.msd_code = :id
+            FROM ms_dealer msd
+            WHERE msd.msd_code = :id
             LIMIT 1
         ";
+
         return $this->exec->executeSelect($sql, [':id' => $id], 'row');
     }
 
@@ -101,14 +101,12 @@ class MasterDealerView
     public function getAllIslands()
     {
         $sql = "
-            SELECT 
-                msi_code, 
-                msi_name 
-            FROM 
-                ms_island 
-            WHERE 
-                msi_active_status = 'Y' 
-            ORDER BY 
+            SELECT
+                msi_code,
+                msi_name
+            FROM ms_island
+            WHERE msi_active_status = 'Y'
+            ORDER BY
                 msi_name ASC";
         return $this->exec->executeSelect($sql, [], 'all')['data'] ?? [];
     }
@@ -116,11 +114,14 @@ class MasterDealerView
     public function getProvincesByIsland($islandCode)
     {
         $sql = "
-            SELECT msp_code, msp_name
+            SELECT
+                msp_code,
+                msp_name
             FROM ms_province
             WHERE msp_msi_code = ?
             ORDER BY msp_name ASC
         ";
+
         return $this->exec->executeSelect($sql, [$islandCode], 'all')['data'] ?? [];
     }
 }

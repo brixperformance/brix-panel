@@ -1,5 +1,6 @@
 <?php
-require_once 'Execute.php';
+
+require_once __DIR__ . '/Execute.php';
 
 class AdminView
 {
@@ -13,13 +14,12 @@ class AdminView
     public function getAdminByUsername($username)
     {
         $sql = "
-            SELECT 
-                * 
-            FROM 
-                ms_admins AS msa 
-            WHERE 
-                msa.msa_username = ?
+            SELECT
+                *
+            FROM ms_admins AS msa
+            WHERE msa.msa_username = ?
         ";
+
         return $this->exec->executeSelect($sql, [$username], 'row');
     }
 }

@@ -1,4 +1,5 @@
 <?php
+
 require_once __DIR__ . '/../Execute.php';
 
 class MasterBrandView
@@ -59,14 +60,13 @@ class MasterBrandView
     public function getBrandRowById($id)
     {
         $sql = "
-            SELECT 
+            SELECT
                 mbr.mbr_name AS type,
                 mbr.mbr_file_name AS year
-            FROM 
-                ms_brand AS mbr
-            WHERE 
-                mbr.mbr_id = :id 
+            FROM ms_brand AS mbr
+            WHERE mbr.mbr_id = :id
         ";
+
         return $this->exec->executeSelect($sql, [':id' => $id], 'row');
     }
 }

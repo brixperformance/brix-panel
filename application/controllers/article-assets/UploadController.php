@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/configs/article_media.php';
-require_once dirname(__DIR__, 2) . '/configs/csrf.php';
+require_once dirname(__DIR__, 2) . '/helpers/Session.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || empty($_SESSION['logged_in'])) {
     http_response_code(405);
@@ -51,7 +51,9 @@ $allowedMime = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 if (is_array($uploads) && is_array($uploads['name'] ?? null)) {
     foreach ($uploads['name'] as $index => $originalName) {
         $error = (int) ($uploads['error'][$index] ?? UPLOAD_ERR_NO_FILE);
-        if ($error === UPLOAD_ERR_NO_FILE) continue;
+        if ($error === UPLOAD_ERR_NO_FILE) {
+            continue;
+        }
         if ($error !== UPLOAD_ERR_OK) {
             $errors[] = basename((string) $originalName) . ' failed to upload.';
             continue;
@@ -87,5 +89,7 @@ if (is_array($uploads) && is_array($uploads['name'] ?? null)) {
 }
 
 $message = $uploaded > 0 ? $uploaded . ' asset(s) uploaded.' : 'Asset folder ' . $directory . ' created.';
-if ($errors) $message .= ' ' . implode(' ', $errors);
+if ($errors) {
+    $message .= ' ' . implode(' ', $errors);
+}
 article_asset_upload_redirect('/article-assets?ordinal=' . rawurlencode($directory), $errors ? 'asset_warning' : 'asset_saved', $message);

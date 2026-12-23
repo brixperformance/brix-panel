@@ -1,6 +1,6 @@
 <?php
 
-require_once __DIR__ . '/../configs/error_logging.php';
+require_once __DIR__ . '/../helpers/Logger.php';
 
 /**
  * Class Execute

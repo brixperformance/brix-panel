@@ -1,4 +1,5 @@
 <?php
+
 require_once __DIR__ . '/../Execute.php';
 
 class MasterPricelistView
@@ -13,20 +14,19 @@ class MasterPricelistView
     public function getAdminByUsername($username)
     {
         $sql = "
-            SELECT 
-                * 
-            FROM 
-                ms_admins AS msa 
-            WHERE 
-                msa.msa_username = ?
+            SELECT
+                *
+            FROM ms_admins AS msa
+            WHERE msa.msa_username = ?
         ";
+
         return $this->exec->executeSelect($sql, [$username], 'row');
     }
 
     public function getCatalogData($search = '', $offset = 0, $limit = 10)
     {
         $sql = "
-            SELECT 
+            SELECT
                 msc.mcr_id AS id,
                 mbr.mbr_name AS brand,
                 mbr.mbr_file_name AS file_name,
@@ -42,10 +42,8 @@ class MasterPricelistView
                 FORMAT(msc.mcr_price_retail_carbon, 0) AS retail_price_carbon,
                 msc.mcr_flag AS status,
                 msc.mcr_flag_stock AS status_stock
-            FROM 
-                ms_car AS msc
-            JOIN 
-                ms_brand AS mbr ON msc.mcr_mbr_id = mbr.mbr_id
+            FROM ms_car AS msc
+            JOIN ms_brand AS mbr ON msc.mcr_mbr_id = mbr.mbr_id
             WHERE 1=1
         ";
 
@@ -71,7 +69,7 @@ class MasterPricelistView
     public function getCatalogRowById($id)
     {
         $sql = "
-            SELECT 
+            SELECT
                 msc.mcr_type AS type,
                 msc.mcr_year AS year,
                 msc.mcr_price_reseller AS reseller,
@@ -79,24 +77,21 @@ class MasterPricelistView
                 msc.mcr_price_reseller_carbon AS reseller_carbon,
                 msc.mcr_price_retail_carbon AS retail_carbon,
                 msc.mcr_flag AS status,
-                msc.mcr_flag_stock AS status_stock 
-            FROM 
-                ms_car AS msc
-            WHERE 
-                msc.mcr_id = :id 
+                msc.mcr_flag_stock AS status_stock
+            FROM ms_car AS msc
+            WHERE msc.mcr_id = :id
         ";
+
         return $this->exec->executeSelect($sql, [':id' => $id], 'row');
     }
 
     public function countCatalogData($search = '')
     {
         $sql = "
-            SELECT 
-                COUNT(*) 
-            FROM 
-                ms_car AS msc
-            JOIN 
-                ms_brand AS mbr ON msc.mcr_mbr_id = mbr.mbr_id
+            SELECT
+                COUNT(*)
+            FROM ms_car AS msc
+            JOIN ms_brand AS mbr ON msc.mcr_mbr_id = mbr.mbr_id
             WHERE 1=1
         ";
 
@@ -120,7 +115,7 @@ class MasterPricelistView
     public function getCatalogExportData($search = '')
     {
         $sql = "
-            SELECT 
+            SELECT
                 mbr.mbr_name AS brand,
                 msc.mcr_type AS type,
                 msc.mcr_year AS year,
@@ -128,10 +123,8 @@ class MasterPricelistView
                 FORMAT(msc.mcr_price_retail, 0) AS retail_price,
                 FORMAT(msc.mcr_price_reseller_carbon, 0) AS reseller_price_carbon,
                 FORMAT(msc.mcr_price_retail_carbon, 0) AS retail_price_carbon
-            FROM 
-                ms_car AS msc
-            JOIN 
-                ms_brand AS mbr ON msc.mcr_mbr_id = mbr.mbr_id
+            FROM ms_car AS msc
+            JOIN ms_brand AS mbr ON msc.mcr_mbr_id = mbr.mbr_id
             WHERE 1=1
         ";
 
@@ -157,14 +150,12 @@ class MasterPricelistView
     public function getAllBrands()
     {
         $sql = "
-            SELECT 
-                mbr_id, 
-                mbr_name 
-            FROM 
-                ms_brand 
-            WHERE 
-                mbr_flag = 'Y' 
-            ORDER BY 
+            SELECT
+                mbr_id,
+                mbr_name
+            FROM ms_brand
+            WHERE mbr_flag = 'Y'
+            ORDER BY
                 mbr_name ASC";
         return $this->exec->executeSelect($sql, [], 'all')['data'] ?? [];
     }
@@ -181,12 +172,9 @@ class MasterPricelistView
                 msc.mcr_price_retail AS retail_price,
                 msc.mcr_price_reseller_carbon AS reseller_price_carbon,
                 msc.mcr_price_retail_carbon AS retail_price_carbon
-            FROM
-                ms_car AS msc
-            JOIN
-                ms_brand AS mbr ON msc.mcr_mbr_id = mbr.mbr_id
-            WHERE
-                msc.mcr_flag = 'Y'
+            FROM ms_car AS msc
+            JOIN ms_brand AS mbr ON msc.mcr_mbr_id = mbr.mbr_id
+            WHERE msc.mcr_flag = 'Y'
                 AND msc.mcr_flag_stock = 'Y'
             ORDER BY
                 mbr.mbr_name ASC,
@@ -200,12 +188,10 @@ class MasterPricelistView
     public function catalogExistsById($brandId, $type, $year)
     {
         $sql = "
-            SELECT 
+            SELECT
                 COUNT(*)
-            FROM 
-                ms_car
-            WHERE 
-                mcr_mbr_id = ?
+            FROM ms_car
+            WHERE mcr_mbr_id = ?
                 AND mcr_type = ?
                 AND mcr_year = ?
         ";

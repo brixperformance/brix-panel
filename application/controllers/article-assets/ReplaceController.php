@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/configs/article_media.php';
-require_once dirname(__DIR__, 2) . '/configs/csrf.php';
-require_once dirname(__DIR__, 2) . '/configs/lp_pdo.php';
+require_once dirname(__DIR__, 2) . '/helpers/Session.php';
+require_once dirname(__DIR__, 2) . '/configs/database.php';
 
 header('Content-Type: application/json; charset=UTF-8');
 

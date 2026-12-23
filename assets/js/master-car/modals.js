@@ -12,11 +12,11 @@
         addBtn?.addEventListener('click', () => {
             createForm.reset();
             activeEl.checked = true;
-            createModal.classList.add('visible');
+            Panel.open(createModal);
         });
 
         cancelBtn?.addEventListener('click', () => {
-            createModal.classList.remove('visible');
+            Panel.close(createModal);
         });
     }
 
@@ -35,12 +35,12 @@
                 inputName.value = btn.dataset.name || '';
                 inputCode.value = btn.dataset.code || '';
                 inputActive.checked = btn.dataset.active === '1';
-                editModal.classList.add('visible');
+                Panel.open(editModal);
             });
         });
 
         cancelBtn?.addEventListener('click', () => {
-            editModal.classList.remove('visible');
+            Panel.close(editModal);
         });
     }
 })();

@@ -1,2 +1,5 @@
 /.devs
 /.dev
+/.claude/
+/.run/
+.env

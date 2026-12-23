@@ -1,9 +1,11 @@
 <?php
-require_once __DIR__ . '/../../configs/controller_response.php';
-require_once __DIR__ . '/../../configs/error_logging.php';
+
+require_once __DIR__ . '/../../helpers/Response.php';
+require_once __DIR__ . '/../../helpers/Logger.php';
 require_once __DIR__ . '/../../models/master-dealer/Transaction.php';
 require_once __DIR__ . '/../../models/master-dealer/View.php';
-$config = require_once __DIR__ . '/../../configs/database.php';
+require_once __DIR__ . '/../../configs/database.php';
+$config = get_database_config('shop');
 
 $trx  = new MasterDealerTransaction($config);
 $view = new MasterDealerView($config);

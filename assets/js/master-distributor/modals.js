@@ -38,7 +38,7 @@
         addBtn?.addEventListener('click', () => {
             createForm.reset();
             fillProvinceOptions(createProvince, '', '');
-            createModal.classList.add('visible');
+            Panel.open(createModal);
             createName?.focus();
         });
 
@@ -47,7 +47,7 @@
         });
 
         cancelBtn?.addEventListener('click', () => {
-            createModal.classList.remove('visible');
+            Panel.close(createModal);
         });
     }
 
@@ -81,13 +81,13 @@
                 mapEl.value = button.dataset.mapEmbed || '';
                 joinDateEl.value = button.dataset.joinDate || '';
                 activeEl.checked = (button.dataset.status || 'N') === 'Y';
-                editModal.classList.add('visible');
+                Panel.open(editModal);
                 nameEl.focus();
             });
         });
 
         cancelBtn?.addEventListener('click', () => {
-            editModal.classList.remove('visible');
+            Panel.close(editModal);
         });
     }
 })();

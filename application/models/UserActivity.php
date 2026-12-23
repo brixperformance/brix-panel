@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 
-require_once dirname(__DIR__) . '/configs/shop_pdo.php';
+require_once dirname(__DIR__) . '/configs/database.php';
+require_once dirname(__DIR__) . '/helpers/Activity.php';
 
 function user_activity_pdo(): PDO
 {
@@ -48,34 +49,6 @@ function user_activity_ensure_schema(PDO $pdo): void
     ");
 
     $ensured = true;
-}
-
-function user_activity_truncate($value, int $length): string
-{
-    $text = trim((string) $value);
-    if ($text === '') {
-        return '';
-    }
-
-    if (function_exists('mb_substr')) {
-        return mb_substr($text, 0, $length);
-    }
-
-    return substr($text, 0, $length);
-}
-
-function user_activity_client_ip(): string
-{
-    foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR'] as $key) {
-        $value = trim((string) ($_SERVER[$key] ?? ''));
-        if ($value === '') {
-            continue;
-        }
-
-        return trim(explode(',', $value)[0]);
-    }
-
-    return '';
 }
 
 function user_activity_insert(array $payload): void
@@ -142,8 +115,22 @@ function user_activity_count(string $sql, array $params = []): int
     return (int) $stmt->fetchColumn();
 }
 
-function user_activity_timeline_for_date(string $date): array
+// Classify each event at read time. Missing user agents stay in the estimated human group.
+function user_activity_traffic_sql(string $traffic): string
 {
+    if ($traffic === 'all') {
+        return '1 = 1';
+    }
+
+    $pattern = 'meta-webindexer|meta-external(agent|fetcher)|facebookexternalhit|bot([^a-z]|$)|crawler|spider|slurp|bingpreview|headlesschrome|lighthouse|googleother|google-inspectiontool|bytespider|curl/|wget/|python-requests/';
+    $operator = $traffic === 'bot' ? 'REGEXP' : 'NOT REGEXP';
+
+    return "LOWER(COALESCE(lua_user_agent, '')) {$operator} '{$pattern}'";
+}
+
+function user_activity_timeline_for_date(string $date, string $traffic = 'human'): array
+{
+    $trafficSql = user_activity_traffic_sql($traffic);
     $dateTime = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
     if (!$dateTime) {
         $dateTime = new DateTimeImmutable('today');
@@ -153,9 +140,11 @@ function user_activity_timeline_for_date(string $date): array
     $end = $dateTime->modify('+1 day')->format('Y-m-d 00:00:00');
 
     $rows = user_activity_rows("
-        SELECT HOUR(lua_created_at) AS hour_value, COUNT(*) AS value
+        SELECT
+            HOUR(lua_created_at) AS hour_value,
+            COUNT(*) AS value
         FROM log_user_activity
-        WHERE lua_created_at >= ? AND lua_created_at < ?
+        WHERE lua_created_at >= ? AND lua_created_at < ? AND {$trafficSql}
         GROUP BY HOUR(lua_created_at)
         ORDER BY hour_value ASC
     ", [$start, $end]);
@@ -176,8 +165,9 @@ function user_activity_timeline_for_date(string $date): array
     return $timeline;
 }
 
-function user_activity_compare_ranges(array $ranges, string $metric = 'events', string $pagePath = ''): array
+function user_activity_compare_ranges(array $ranges, string $metric = 'events', string $pagePath = '', string $traffic = 'human'): array
 {
+    $trafficSql = user_activity_traffic_sql($traffic);
     $metricMap = [
         'events' => ['aggregate' => 'COUNT(*)', 'event' => null],
         'page_views' => ['aggregate' => 'COUNT(*)', 'event' => 'page_view'],
@@ -231,7 +221,7 @@ function user_activity_compare_ranges(array $ranges, string $metric = 'events', 
     $queries = [];
     $params = [];
     foreach ($validated as $range) {
-        $conditions = ['lua_created_at >= ?', 'lua_created_at < ?'];
+        $conditions = ['lua_created_at >= ?', 'lua_created_at < ?', $trafficSql];
         $rangeParams = [
             $range['start']->format('Y-m-d 00:00:00'),
             $range['end']->modify('+1 day')->format('Y-m-d 00:00:00'),
@@ -247,12 +237,15 @@ function user_activity_compare_ranges(array $ranges, string $metric = 'events', 
             $conditions[] = 'lua_page_path = ?';
             $rangeParams[] = $pagePath;
         }
-        $queries[] = 'SELECT ' . (int) $range['id'] . ' AS range_id,
+        $queries[] = '
+            SELECT
+                ' . (int) $range['id'] . ' AS range_id,
                 DATE(lua_created_at) AS bucket_date,
                 ' . $metricMap[$metric]['aggregate'] . ' AS value
             FROM log_user_activity
             WHERE ' . implode(' AND ', $conditions) . '
-            GROUP BY DATE(lua_created_at)';
+            GROUP BY DATE(lua_created_at)
+        ';
         array_push($params, ...$rangeParams);
     }
     $rows = user_activity_rows(implode(' UNION ALL ', $queries), $params);
@@ -301,7 +294,7 @@ function user_activity_compare_ranges(array $ranges, string $metric = 'events', 
     ];
 }
 
-function user_activity_compare_period(string $period, string $metric = 'events', string $pagePath = ''): array
+function user_activity_compare_period(string $period, string $metric = 'events', string $pagePath = '', string $traffic = 'human'): array
 {
     $allowedPeriods = ['1d', '3d', '7d', '14d', '1m'];
     if (!in_array($period, $allowedPeriods, true)) {
@@ -311,7 +304,7 @@ function user_activity_compare_period(string $period, string $metric = 'events',
     $today = new DateTimeImmutable('today', $timezone);
 
     if ($period === '1d') {
-        return user_activity_compare_hours($today, $metric, $pagePath);
+        return user_activity_compare_hours($today, $metric, $pagePath, $traffic);
     }
 
     if ($period === '1m') {
@@ -324,7 +317,7 @@ function user_activity_compare_period(string $period, string $metric = 'events',
         return user_activity_compare_ranges([
             ['label' => 'Current MTD', 'start' => $currentStart->format('Y-m-d'), 'end' => $today->format('Y-m-d')],
             ['label' => 'Previous month', 'start' => $previousStart->format('Y-m-d'), 'end' => $previousEnd->format('Y-m-d')],
-        ], $metric, $pagePath);
+        ], $metric, $pagePath, $traffic);
     }
 
     $days = (int) substr($period, 0, -1);
@@ -334,11 +327,12 @@ function user_activity_compare_period(string $period, string $metric = 'events',
     return user_activity_compare_ranges([
         ['label' => 'Current', 'start' => $currentStart->format('Y-m-d'), 'end' => $today->format('Y-m-d')],
         ['label' => 'Previous', 'start' => $previousStart->format('Y-m-d'), 'end' => $previousEnd->format('Y-m-d')],
-    ], $metric, $pagePath);
+    ], $metric, $pagePath, $traffic);
 }
 
-function user_activity_compare_hours(DateTimeImmutable $day, string $metric, string $pagePath = ''): array
+function user_activity_compare_hours(DateTimeImmutable $day, string $metric, string $pagePath = '', string $traffic = 'human'): array
 {
+    $trafficSql = user_activity_traffic_sql($traffic);
     $metricMap = [
         'events' => ['aggregate' => 'COUNT(*)', 'event' => null],
         'page_views' => ['aggregate' => 'COUNT(*)', 'event' => 'page_view'],
@@ -355,7 +349,7 @@ function user_activity_compare_hours(DateTimeImmutable $day, string $metric, str
     $queries = [];
     $params = [];
     foreach ($days as $item) {
-        $conditions = ['lua_created_at >= ?', 'lua_created_at < ?'];
+        $conditions = ['lua_created_at >= ?', 'lua_created_at < ?', $trafficSql];
         $rangeParams = [$item['date']->format('Y-m-d 00:00:00'), $item['date']->modify('+1 day')->format('Y-m-d 00:00:00')];
         if ($metricMap[$metric]['event'] !== null) {
             $conditions[] = 'lua_event_type = ?';
@@ -368,10 +362,15 @@ function user_activity_compare_hours(DateTimeImmutable $day, string $metric, str
             $conditions[] = 'lua_page_path = ?';
             $rangeParams[] = $pagePath;
         }
-        $queries[] = 'SELECT ' . $item['id'] . ' AS range_id, HOUR(lua_created_at) AS bucket_hour,
-            ' . $metricMap[$metric]['aggregate'] . ' AS value
-            FROM log_user_activity WHERE ' . implode(' AND ', $conditions) . '
-            GROUP BY HOUR(lua_created_at)';
+        $queries[] = '
+            SELECT
+                ' . $item['id'] . ' AS range_id,
+                HOUR(lua_created_at) AS bucket_hour,
+                ' . $metricMap[$metric]['aggregate'] . ' AS value
+            FROM log_user_activity
+            WHERE ' . implode(' AND ', $conditions) . '
+            GROUP BY HOUR(lua_created_at)
+        ';
         array_push($params, ...$rangeParams);
     }
     $rows = user_activity_rows(implode(' UNION ALL ', $queries), $params);
@@ -408,9 +407,10 @@ function user_activity_compare_hours(DateTimeImmutable $day, string $metric, str
     ];
 }
 
-function user_activity_summary(string $dateFrom = '', string $dateTo = ''): array
+function user_activity_summary(string $dateFrom = '', string $dateTo = '', string $traffic = 'human'): array
 {
-    $dateConditions = [];
+    $trafficSql = user_activity_traffic_sql($traffic);
+    $dateConditions = [$trafficSql];
     $dateParams = [];
     if ($dateFrom !== '') {
         $dateConditions[] = 'lua_created_at >= ?';
@@ -434,7 +434,9 @@ function user_activity_summary(string $dateFrom = '', string $dateTo = ''): arra
             'unique_users' => user_activity_count('SELECT COUNT(DISTINCT COALESCE(lua_user_id, lua_session_id)) FROM log_user_activity' . $where('COALESCE(lua_user_id, lua_session_id) IS NOT NULL'), $dateParams),
         ],
         'top_pages' => user_activity_rows("
-            SELECT COALESCE(NULLIF(SUBSTRING_INDEX(lua_page_path, '?', 1), ''), '(unknown)') AS label, COUNT(*) AS value
+            SELECT
+                COALESCE(NULLIF(SUBSTRING_INDEX(lua_page_path, '?', 1), ''), '(unknown)') AS label,
+                COUNT(*) AS value
             FROM log_user_activity
             " . $where("lua_event_type = 'page_view'") . "
             GROUP BY COALESCE(NULLIF(SUBSTRING_INDEX(lua_page_path, '?', 1), ''), '(unknown)')
@@ -453,7 +455,9 @@ function user_activity_summary(string $dateFrom = '', string $dateTo = ''): arra
             LIMIT 8
         ", $dateParams),
         'event_types' => user_activity_rows("
-            SELECT lua_event_type AS label, COUNT(*) AS value
+            SELECT
+                lua_event_type AS label,
+                COUNT(*) AS value
             FROM log_user_activity
             " . $where() . "
             GROUP BY lua_event_type
@@ -480,8 +484,9 @@ function user_activity_summary(string $dateFrom = '', string $dateTo = ''): arra
     ];
 }
 
-function user_activity_page_event_breakdown(string $startDate, string $endDate): array
+function user_activity_page_event_breakdown(string $startDate, string $endDate, string $traffic = 'human'): array
 {
+    $trafficSql = user_activity_traffic_sql($traffic);
     $timezone = new DateTimeZone('Asia/Jakarta');
     $start = DateTimeImmutable::createFromFormat('!Y-m-d', $startDate, $timezone);
     $end = DateTimeImmutable::createFromFormat('!Y-m-d', $endDate, $timezone);
@@ -515,7 +520,7 @@ function user_activity_page_event_breakdown(string $startDate, string $endDate):
                 COUNT(DISTINCT COALESCE(lua_user_id, lua_session_id)) AS unique_users,
                 COUNT(DISTINCT CASE WHEN lua_event_type = 'page_view' THEN COALESCE(lua_user_id, lua_session_id) END) AS unique_visitors
             FROM log_user_activity
-            WHERE lua_created_at >= ? AND lua_created_at < ?
+            WHERE lua_created_at >= ? AND lua_created_at < ? AND {$trafficSql}
               AND {$normalizedPath} IN ({$placeholders})
         ", $baseParams)[0] ?? [];
 
@@ -525,8 +530,9 @@ function user_activity_page_event_breakdown(string $startDate, string $endDate):
     return $result;
 }
 
-function user_activity_page_group_detail(string $group, string $startDate, string $endDate, int $page = 1, int $perPage = 10, string $sortBy = 'page', string $sortDirection = 'asc', string $search = ''): array
+function user_activity_page_group_detail(string $group, string $startDate, string $endDate, int $page = 1, int $perPage = 10, string $sortBy = 'page', string $sortDirection = 'asc', string $search = '', string $traffic = 'human'): array
 {
+    $trafficSql = user_activity_traffic_sql($traffic);
     $definitions = [
         'home' => ['label' => 'Home', 'paths' => ['/', '/home'], 'product_prefix' => null],
         'competition-series' => ['label' => 'Competition Series', 'paths' => ['/competition-series'], 'product_prefix' => '/competition-series/'],
@@ -565,9 +571,9 @@ function user_activity_page_group_detail(string $group, string $startDate, strin
         $start->format('Y-m-d 00:00:00'),
         $end->modify('+1 day')->format('Y-m-d 00:00:00'),
     ];
-    $whereSql = "lua_created_at >= ? AND lua_created_at < ? AND (" . implode(' OR ', $conditions) . ")";
+    $whereSql = "lua_created_at >= ? AND lua_created_at < ? AND {$trafficSql} AND (" . implode(' OR ', $conditions) . ")";
     $queryParams = [...$dateParams, ...$pathParams];
-    $perPage = max(1, min(100, $perPage));
+    $perPage = max(1, min(500, $perPage));
     $sortColumns = [
         'visitors' => 'unique_visitors',
         'views' => 'page_views',
@@ -623,10 +629,18 @@ function user_activity_page_group_detail(string $group, string $startDate, strin
                 COALESCE(activity.total_events, 0) AS total_events,
                 activity.last_activity
             FROM (
-                SELECT ? AS page_path, ? AS description, 0 AS sort_order, 0 AS product_id
+                SELECT
+                    ? AS page_path,
+                    ? AS description,
+                    0 AS sort_order,
+                    0 AS product_id
                 WHERE ? = 1
                 UNION ALL
-                SELECT CONCAT(?, p.mpr_id), p.mpr_title, 1, p.mpr_id
+                SELECT
+                    CONCAT(?, p.mpr_id),
+                    p.mpr_title,
+                    1,
+                    p.mpr_id
                 FROM ms_products p
                 INNER JOIN ms_product_types pt ON pt.mpt_id = p.mpr_mpt_id
                 WHERE p.mpr_is_active = 'Y'
@@ -642,7 +656,7 @@ function user_activity_page_group_detail(string $group, string $startDate, strin
                     COUNT(*) AS total_events,
                     MAX(lua_created_at) AS last_activity
                 FROM log_user_activity
-                WHERE lua_created_at >= ? AND lua_created_at < ?
+                WHERE lua_created_at >= ? AND lua_created_at < ? AND {$trafficSql}
                   AND ({$normalizedPath} = ? OR {$normalizedPath} REGEXP ?)
                 GROUP BY page_path
             ) activity ON activity.page_path = catalog_page.page_path
@@ -724,8 +738,9 @@ function user_activity_page_group_detail(string $group, string $startDate, strin
     ];
 }
 
-function user_activity_page_event_log(string $group, string $pagePath, string $startDate, string $endDate, int $page = 1, int $perPage = 15): array
+function user_activity_page_event_log(string $group, string $pagePath, string $startDate, string $endDate, int $page = 1, int $perPage = 10, string $traffic = 'human'): array
 {
+    $trafficSql = user_activity_traffic_sql($traffic);
     $allowed = [
         'home' => '#^/(?:home)?$#',
         'competition-series' => '#^/competition-series(?:/[0-9]+)?$#',
@@ -746,16 +761,25 @@ function user_activity_page_event_log(string $group, string $pagePath, string $s
 
     $normalizedPath = "COALESCE(NULLIF(TRIM(TRAILING '/' FROM SUBSTRING_INDEX(lua_page_path, '?', 1)), ''), '/')";
     $params = [$start->format('Y-m-d 00:00:00'), $end->modify('+1 day')->format('Y-m-d 00:00:00'), $pagePath];
-    $whereSql = "lua_created_at >= ? AND lua_created_at < ? AND {$normalizedPath} = ?";
+    $whereSql = "lua_created_at >= ? AND lua_created_at < ? AND {$trafficSql} AND {$normalizedPath} = ?";
     $totalRows = user_activity_count("SELECT COUNT(*) FROM log_user_activity WHERE {$whereSql}", $params);
-    $perPage = max(1, min(100, $perPage));
+    $perPage = max(1, min(500, $perPage));
     $totalPages = max(1, (int) ceil($totalRows / $perPage));
     $page = min(max(1, $page), $totalPages);
     $offset = ($page - 1) * $perPage;
 
     $rows = user_activity_rows("
-        SELECT lua_id, lua_user_name, lua_user_id, lua_session_id, lua_event_type,
-               lua_target_type, lua_target_id, lua_target_label, lua_target_url, lua_created_at
+        SELECT
+            lua_id,
+            lua_user_name,
+            lua_user_id,
+            lua_session_id,
+            lua_event_type,
+            lua_target_type,
+            lua_target_id,
+            lua_target_label,
+            lua_target_url,
+            lua_created_at
         FROM log_user_activity
         WHERE {$whereSql}
         ORDER BY lua_created_at DESC, lua_id DESC

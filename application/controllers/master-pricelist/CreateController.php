@@ -1,9 +1,11 @@
 <?php
-require_once __DIR__ . '/../../configs/controller_response.php';
-require_once __DIR__ . '/../../configs/string_utils.php';
+
+require_once __DIR__ . '/../../helpers/Response.php';
+require_once __DIR__ . '/../../helpers/Utils.php';
 require_once __DIR__ . '/../../models/master-pricelist/Transaction.php';
 require_once __DIR__ . '/../../models/master-pricelist/View.php';
-$config = require_once __DIR__ . '/../../configs/database.php';
+require_once __DIR__ . '/../../configs/database.php';
+$config = get_database_config('shop');
 
 $trx  = new MasterPricelistTransaction($config);
 $view = new MasterPricelistView($config);

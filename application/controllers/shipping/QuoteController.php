@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 ini_set('display_errors', '0');
 
-require_once __DIR__ . '/../../configs/json_response.php';
+require_once __DIR__ . '/../../helpers/Response.php';
 require_once __DIR__ . '/../../configs/env_loader.php';
 require_once __DIR__ . '/../../configs/biteship.php';
-require_once __DIR__ . '/../../models/BiteshipClient.php';
+require_once __DIR__ . '/../../services/BiteshipClient.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     send_json_error('Method not allowed', 405);

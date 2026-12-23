@@ -1,4 +1,5 @@
 <?php
+
 require_once __DIR__ . '/../Execute.php';
 
 class MasterDealerTransaction
@@ -69,7 +70,18 @@ class MasterDealerTransaction
         $queries = [[
             'sql' => "
                 INSERT INTO ms_dealer
-                    (msd_code, msd_msp_code, msd_name, msd_type, msd_contact, msd_address, msd_map_embed, msd_join_date, msd_status, msd_create_date)
+                    (
+                        msd_code,
+                        msd_msp_code,
+                        msd_name,
+                        msd_type,
+                        msd_contact,
+                        msd_address,
+                        msd_map_embed,
+                        msd_join_date,
+                        msd_status,
+                        msd_create_date
+                    )
                 VALUES
                     (:code, :msp, :name, :type, :contact, :address, :map, :join, 'Y', NOW())
             ",
@@ -93,7 +105,7 @@ class MasterDealerTransaction
         $queries = [[
             'sql' => "
                 UPDATE ms_dealer
-                SET 
+                SET
                     msd_name       = :name,
                     msd_type       = :type,
                     msd_contact    = :contact,

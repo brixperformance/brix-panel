@@ -1,7 +1,9 @@
 <?php
-require_once __DIR__ . '/../../configs/controller_response.php';
+
+require_once __DIR__ . '/../../helpers/Response.php';
 require_once __DIR__ . '/../../models/master-island/Transaction.php';
-$config = require_once __DIR__ . '/../../configs/database.php';
+require_once __DIR__ . '/../../configs/database.php';
+$config = get_database_config('shop');
 
 $trx  = new MasterIslandTransaction($config);
 $code = strtoupper(trim((string)($_POST['code'] ?? '')));

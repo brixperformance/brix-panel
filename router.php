@@ -3,15 +3,12 @@
 declare(strict_types=1);
 
 $mounts = [
-	'/preview' => __DIR__ . '/preview',
 	'/assets' => __DIR__ . '/assets',
 ];
 
 $singleFiles = [
 	'/favicon.ico' => __DIR__ . '/favicon.ico',
 ];
-
-$defaultRoot = __DIR__;
 
 function normalize_path(string $path): string
 {
@@ -32,7 +29,7 @@ function is_safe_path(string $path, string $baseDir): bool
 
 	return $baseReal !== false
 		&& $pathReal !== false
-		&& strncmp($pathReal, $baseReal, strlen($baseReal)) === 0;
+		&& str_starts_with($pathReal, $baseReal . DIRECTORY_SEPARATOR);
 }
 
 function try_file(string $path, string $baseDir): ?string
@@ -116,20 +113,23 @@ function send_file(string $file): void
 	exit;
 }
 
-function send_php(string $file, string $baseDir): void
-{
-	if (!is_safe_path($file, $baseDir) || !is_file($file)) {
-		http_response_code(404);
-		echo 'Not Found';
-		exit;
-	}
-
-	require $file;
-	exit;
-}
-
 $requestUri = $_SERVER['REQUEST_URI'] ?? '/';
 $requestPath = normalize_path(parse_url($requestUri, PHP_URL_PATH) ?: '/');
+
+// Single-server development is limited to loopback. Explicit gateway settings win.
+if (PHP_SAPI === 'cli-server' && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)) {
+    $authority = $_SERVER['HTTP_HOST'] ?? '';
+    $port = $_SERVER['SERVER_PORT'] ?? '';
+    require_once __DIR__ . '/application/configs/env_loader.php';
+    if (in_array($authority, ["localhost:$port", "127.0.0.1:$port"], true)
+        && !getenv('INTEGRO_UI_CONFIG') && !getenv('INTEGRO_UI_LOCAL_PORT')) {
+        define('BRIX_LOCAL_UI_ORIGIN', 'http://' . $authority);
+        if (str_starts_with($requestPath, '/signed/')) {
+            require_once __DIR__ . '/application/services/IntegroUi.php';
+            serve_local_ui_asset($requestPath);
+        }
+    }
+}
 
 if (isset($singleFiles[$requestPath])) {
 	$file = try_file($singleFiles[$requestPath], dirname($singleFiles[$requestPath]));
@@ -152,12 +152,6 @@ foreach ($mounts as $prefix => $baseDir) {
 		echo 'Not Found';
 		exit;
 	}
-}
-
-$defaultFile = resolve_from_dir($defaultRoot, $requestPath);
-
-if ($defaultFile !== null) {
-	send_file($defaultFile);
 }
 
 require __DIR__ . '/index.php';

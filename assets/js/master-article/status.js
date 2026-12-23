@@ -5,44 +5,18 @@
         if (!badgeContainer) return;
 
         badgeContainer.innerHTML = active
-            ? '<span class="badge bg-success-lt text-success">Active</span>'
-            : '<span class="badge bg-secondary-lt text-secondary">Inactive</span>';
+            ? '<span class="iu-badge iu-success">Active</span>'
+            : '<span class="iu-badge iu-neutral">Inactive</span>';
     };
 
-    const confirmStatusChange = (nextActive) => new Promise((resolve) => {
-        const modalElement = document.getElementById('article-status-confirm-modal');
-        const message = modalElement?.querySelector('[data-article-status-confirm-message]');
-        const confirmButton = modalElement?.querySelector('[data-article-status-confirm-action]');
-        const ModalConstructor = typeof tabler !== 'undefined' && tabler.Modal
-            ? tabler.Modal
-            : (typeof bootstrap !== 'undefined' ? bootstrap.Modal : null);
-
-        if (!modalElement || !message || !confirmButton || !ModalConstructor) {
-            resolve(false);
-            return;
-        }
-
-        message.textContent = nextActive
-            ? 'Are you sure you want to activate this article?'
-            : 'Are you sure you want to deactivate this article?';
-        confirmButton.textContent = nextActive ? 'Activate' : 'Deactivate';
-        confirmButton.className = `btn ${nextActive ? 'btn-primary' : 'btn-danger'}`;
-
-        const modal = ModalConstructor.getOrCreateInstance(modalElement);
-        let confirmed = false;
-        const handleConfirm = () => {
-            confirmed = true;
-            modal.hide();
-        };
-        const handleHidden = () => {
-            confirmButton.removeEventListener('click', handleConfirm);
-            resolve(confirmed);
-        };
-
-        confirmButton.addEventListener('click', handleConfirm, { once: true });
-        modalElement.addEventListener('hidden.bs.modal', handleHidden, { once: true });
-        modal.show();
-    });
+    const confirmStatusChange = async active => {
+        const action = active ? 'Activate' : 'Deactivate';
+        const result = await IntegroUI.showActionDialog({
+            title: action + ' article?', icon: 'warning', showCancelButton: true,
+            confirmButtonText: action, destructive: !active
+        });
+        return result.isConfirmed;
+    };
 
     document.addEventListener('change', async (event) => {
         const toggle = event.target.closest('[data-article-status-toggle]');
@@ -82,9 +56,10 @@
             }
 
             setBadge(badge, result.status === 'Y');
+            await IntegroUI.showActionDialog({title: 'Status updated', icon: 'success'});
         } catch (error) {
             toggle.checked = !nextActive;
-            window.alert(error instanceof Error ? error.message : 'Failed to update article status.');
+            await IntegroUI.showActionDialog({title: 'Update failed', text: error.message, icon: 'error'});
         } finally {
             toggle.disabled = false;
         }

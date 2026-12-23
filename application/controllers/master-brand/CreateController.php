@@ -1,9 +1,13 @@
 <?php
-require_once __DIR__ . '/../../configs/controller_response.php';
-require_once __DIR__ . '/../../models/master-brand/Transaction.php';
-$config = require_once __DIR__ . '/../../configs/database.php';
 
-if (session_status() !== PHP_SESSION_ACTIVE) session_start();
+require_once __DIR__ . '/../../helpers/Response.php';
+require_once __DIR__ . '/../../models/master-brand/Transaction.php';
+require_once __DIR__ . '/../../configs/database.php';
+$config = get_database_config('shop');
+
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
 if (empty($_SESSION['logged_in'])) {
     send_text_error('Forbidden', 403);
 }

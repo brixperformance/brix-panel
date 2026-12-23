@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../../configs/csrf.php';
-require_once __DIR__ . '/../../configs/lp_pdo.php';
+require_once __DIR__ . '/../../helpers/Session.php';
+require_once __DIR__ . '/../../configs/database.php';
 
 header('Content-Type: application/json; charset=UTF-8');
 

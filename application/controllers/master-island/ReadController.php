@@ -1,10 +1,11 @@
 <?php
 
-require_once __DIR__ . '/../../configs/pagination.php';
+require_once __DIR__ . '/../../helpers/Pagination.php';
 require_once __DIR__ . '/../../models/Execute.php';
 require_once __DIR__ . '/../../models/master-island/View.php';
 
-$config = require_once __DIR__ . '/../../configs/database.php';
+require_once __DIR__ . '/../../configs/database.php';
+$config = get_database_config('shop');
 $view   = new MasterIslandView($config);
 
 $search = trim((string) ($_GET['search'] ?? ''));

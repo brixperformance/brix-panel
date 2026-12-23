@@ -1,11 +1,12 @@
 <?php
 
-require_once __DIR__ . '/../../configs/json_response.php';
-require_once __DIR__ . '/../../configs/pagination.php';
+require_once __DIR__ . '/../../helpers/Response.php';
+require_once __DIR__ . '/../../helpers/Pagination.php';
 require_once __DIR__ . '/../../models/Execute.php';
 require_once __DIR__ . '/../../models/master-dealer/View.php';
 
-$config = require_once __DIR__ . '/../../configs/database.php';
+require_once __DIR__ . '/../../configs/database.php';
+$config = get_database_config('shop');
 $view = new MasterDealerView($config);
 
 $search = $_GET['search'] ?? '';

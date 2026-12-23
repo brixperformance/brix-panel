@@ -28,7 +28,7 @@
             createForm.reset();
             delete codeEl.dataset.touched;
             activeEl.checked = true;
-            createModal.classList.add('visible');
+            Panel.open(createModal);
             nameEl.focus();
         });
 
@@ -39,7 +39,7 @@
         });
 
         cancelBtn?.addEventListener('click', () => {
-            createModal.classList.remove('visible');
+            Panel.close(createModal);
         });
     }
 
@@ -56,7 +56,7 @@
                 inputName.value = btn.dataset.name || '';
                 inputCode.value = brandNameToCode(btn.dataset.code || '');
                 inputActive.checked = btn.dataset.active === '1';
-                editModal.classList.add('visible');
+                Panel.open(editModal);
             });
         });
 
@@ -65,7 +65,7 @@
         });
 
         cancelBtn?.addEventListener('click', () => {
-            editModal.classList.remove('visible');
+            Panel.close(editModal);
         });
     }
 })();

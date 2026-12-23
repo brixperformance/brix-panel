@@ -1,6 +1,6 @@
 <?php
 
-require_once __DIR__ . '/../configs/json_response.php';
+require_once __DIR__ . '/../helpers/Response.php';
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();

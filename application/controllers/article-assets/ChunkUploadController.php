@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/configs/article_media.php';
-require_once dirname(__DIR__, 2) . '/configs/csrf.php';
+require_once dirname(__DIR__, 2) . '/helpers/Session.php';
 
 header('Content-Type: application/json; charset=UTF-8');
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || empty($_SESSION['logged_in'])) {
@@ -85,7 +85,9 @@ if ($operation === 'replace') {
 }
 
 $temp = sys_get_temp_dir() . '/brix-asset-' . hash('sha256', session_id() . '|' . $uploadId . '|' . $variant . '|' . $filename);
-if ($chunkIndex === 0) @unlink($temp);
+if ($chunkIndex === 0) {
+    @unlink($temp);
+}
 $input = fopen((string) $chunk['tmp_name'], 'rb');
 $output = fopen($temp, 'ab');
 if ($input === false || $output === false) {
@@ -141,7 +143,11 @@ if ($chunkIndex + 1 === $chunkTotal) {
         echo json_encode(['ok' => false, 'message' => 'Could not finalize uploaded asset.']);
         exit;
     }
-    if ($remoteStorage) @unlink($temp); else chmod($target, 0664);
+    if ($remoteStorage) {
+        @unlink($temp);
+    } else {
+        chmod($target, 0664);
+    }
 }
 
 echo json_encode(['ok' => true, 'complete' => $chunkIndex + 1 === $chunkTotal]);

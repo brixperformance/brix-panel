@@ -5,13 +5,13 @@
     margin-top: 1rem;
 }
 .comparison-summary {
-    border: 1px solid var(--tblr-border-color);
+    border: 1px solid var(--iu-border);
     border-left: 4px solid var(--comparison-color);
-    border-radius: var(--tblr-border-radius);
+    border-radius: var(--iu-radius);
     padding: .75rem;
 }
 .comparison-empty {
-    color: var(--tblr-secondary);
+    color: var(--iu-muted);
     padding: 5rem 1rem;
     text-align: center;
 }
